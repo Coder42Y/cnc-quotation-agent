@@ -12,7 +12,7 @@
 
 *Ingest mixed-format RFQs (Email, Excel, PowerPoint, PDF) → normalize into one canonical schema → price with deterministic tools (zero LLM math) → flag conflicts & route approvals → generate Quotation PDF, buyer reply draft, and auditable review list.*
 
-[Quickstart](#-quickstart) · [Architecture](#-amazon-bedrock-agentcore-architecture) · [Sample Output](#-sample-quotation-output) · [Pricing & Rules](#-deterministic-pricing--exception-rules) · [Region & Cost](#-production-region--cost-per-quote) · [Full Spec](docs/SPEC.md)
+[Quickstart](#quickstart) · [Architecture](#amazon-bedrock-agentcore-architecture) · [Sample Output](#sample-quotation-output) · [Pricing & Rules](#deterministic-pricing--exception-rules) · [Region & Cost](#production-region--cost-per-quote) · [Full Spec](docs/SPEC.md)
 
 </div>
 
