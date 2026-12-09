@@ -8,6 +8,8 @@ LLM is strictly restricted to:
 from __future__ import annotations
 
 import json
+import shlex
+import subprocess
 import time
 from typing import Any, Optional
 
@@ -141,55 +143,42 @@ class BedrockLLMClient:
     def _use_bedrock(self) -> bool:
         return self.settings.execution_mode == "agentcore"
 
-    def extract_rfq_from_email(
-        self, email_text: str, source_file: str = "rfq_email.txt"
+    def _use_pi(self) -> bool:
+        return self.settings.execution_mode == "pi"
+
+    def _invoke_pi(self, prompt: str) -> str:
+        pi_args = ["pi", "-p", "--no-session", "--no-tools"]
+        if self.settings.pi_model:
+            pi_args.extend(["--model", self.settings.pi_model])
+        pi_args.append(prompt)
+
+        if self.settings.pi_ssh_host:
+            ssh_cmd = ["ssh", "-o", "ClearAllForwardings=yes"]
+            if self.settings.pi_ssh_key:
+                ssh_cmd.extend(["-i", self.settings.pi_ssh_key])
+            remote_cmd = " ".join(shlex.quote(a) for a in pi_args) + " < /dev/null"
+            ssh_cmd.extend([self.settings.pi_ssh_host, remote_cmd])
+            cmd = ssh_cmd
+        else:
+            cmd = pi_args
+
+        proc = subprocess.run(
+            cmd,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=90,
+            check=True,
+        )
+        return proc.stdout.strip()
+
+    def _parse_extracted_email_json(
+        self, raw_text: str, source_file: str
     ) -> tuple[dict[str, Any], list[PartSpecInput], list[str]]:
-        if not self._use_bedrock():
-            start = time.perf_counter()
-            meta, parts, notes = parse_email_deterministic(email_text, source_file)
-            self.usage_records.append(
-                {
-                    "task": "extract_rfq_from_email",
-                    "model": "local-deterministic-regex",
-                    "duration_ms": round((time.perf_counter() - start) * 1000, 2),
-                    **estimate_bedrock_cost(0, 0),
-                }
-            )
-            return meta, parts, notes
-
-        start = time.perf_counter()
-        client = boto3.client("bedrock-runtime", region_name=self.settings.aws_region)
-        prompt = (
-            "Extract the RFQ metadata and part lines from this email as strict JSON with keys: "
-            "rfq_id, customer_name, contact_name, contact_email, delivery_weeks (int|null), "
-            "delivery_location, requested_discount_pct (float|null), requested_discount_reason, "
-            "parts (list of {line_no, part_no, description, material, qty_raw, tolerance_raw, mass_kg, cycle_min, finish}). "
-            "Do NOT calculate any prices. Return ONLY valid JSON.\n\n"
-            f"EMAIL:\n{email_text}"
-        )
-        resp = client.converse(
-            modelId=self.settings.bedrock_model_id,
-            messages=[{"role": "user", "content": [{"text": prompt}]}],
-            inferenceConfig={"temperature": 0.0, "maxTokens": 1200},
-        )
-        raw_text = resp["output"]["message"]["content"][0]["text"].strip()
-        if raw_text.startswith("```"):
-            raw_text = raw_text.strip("`").removeprefix("json").strip()
-        data = json.loads(raw_text)
-
-        usage = resp.get("usage", {})
-        self.usage_records.append(
-            {
-                "task": "extract_rfq_from_email",
-                "model": self.settings.bedrock_model_id,
-                "duration_ms": round((time.perf_counter() - start) * 1000, 2),
-                **estimate_bedrock_cost(
-                    int(usage.get("inputTokens", 0)),
-                    int(usage.get("outputTokens", 0)),
-                ),
-            }
-        )
-
+        cleaned = raw_text.strip()
+        if cleaned.startswith("```"):
+            cleaned = cleaned.strip("`").removeprefix("json").strip()
+        data = json.loads(cleaned)
         meta = {
             k: data.get(k)
             for k in (
@@ -227,8 +216,88 @@ class BedrockLLMClient:
             )
         return meta, parts, []
 
+    def extract_rfq_from_email(
+        self, email_text: str, source_file: str = "rfq_email.txt"
+    ) -> tuple[dict[str, Any], list[PartSpecInput], list[str]]:
+        prompt = (
+            "Extract the RFQ metadata and part lines from this email as strict JSON with keys: "
+            "rfq_id, customer_name, contact_name, contact_email, delivery_weeks (int|null), "
+            "delivery_location, requested_discount_pct (float|null), requested_discount_reason, "
+            "parts (list of {line_no, part_no, description, material, qty_raw, tolerance_raw, mass_kg, cycle_min, finish}). "
+            "Do NOT calculate any prices. Return ONLY valid JSON.\n\n"
+            f"EMAIL:\n{email_text}"
+        )
+
+        if self._use_pi():
+            start = time.perf_counter()
+            raw_text = self._invoke_pi(prompt)
+            self.usage_records.append(
+                {
+                    "task": "extract_rfq_from_email",
+                    "model": f"pi-runtime ({self.settings.pi_model or 'default'})",
+                    "duration_ms": round((time.perf_counter() - start) * 1000, 2),
+                    **estimate_bedrock_cost(0, 0),
+                }
+            )
+            return self._parse_extracted_email_json(raw_text, source_file)
+
+        if not self._use_bedrock():
+            start = time.perf_counter()
+            meta, parts, notes = parse_email_deterministic(email_text, source_file)
+            self.usage_records.append(
+                {
+                    "task": "extract_rfq_from_email",
+                    "model": "local-deterministic-regex",
+                    "duration_ms": round((time.perf_counter() - start) * 1000, 2),
+                    **estimate_bedrock_cost(0, 0),
+                }
+            )
+            return meta, parts, notes
+
+        start = time.perf_counter()
+        client = boto3.client("bedrock-runtime", region_name=self.settings.aws_region)
+        resp = client.converse(
+            modelId=self.settings.bedrock_model_id,
+            messages=[{"role": "user", "content": [{"text": prompt}]}],
+            inferenceConfig={"temperature": 0.0, "maxTokens": 1200},
+        )
+        raw_text = resp["output"]["message"]["content"][0]["text"].strip()
+        usage = resp.get("usage", {})
+        self.usage_records.append(
+            {
+                "task": "extract_rfq_from_email",
+                "model": self.settings.bedrock_model_id,
+                "duration_ms": round((time.perf_counter() - start) * 1000, 2),
+                **estimate_bedrock_cost(
+                    int(usage.get("inputTokens", 0)),
+                    int(usage.get("outputTokens", 0)),
+                ),
+            }
+        )
+        return self._parse_extracted_email_json(raw_text, source_file)
+
     def draft_reply_email(self, rfq: CanonicalRFQ, result: QuotationResult) -> str:
         base_draft = render_deterministic_reply_email(rfq, result)
+        prompt = (
+            "Polish the following B2B CNC quotation reply email for clarity and professionalism. "
+            "CRITICAL: Keep EVERY number, part number, MYR price, discount percentage, and hold reason IDENTICAL. "
+            "Do not invent or modify any figure. Return ONLY the email text.\n\n"
+            f"{base_draft}"
+        )
+
+        if self._use_pi():
+            start = time.perf_counter()
+            polished = self._invoke_pi(prompt)
+            self.usage_records.append(
+                {
+                    "task": "draft_reply_email",
+                    "model": f"pi-runtime ({self.settings.pi_model or 'default'})",
+                    "duration_ms": round((time.perf_counter() - start) * 1000, 2),
+                    **estimate_bedrock_cost(0, 0),
+                }
+            )
+            return polished
+
         if not self._use_bedrock():
             self.usage_records.append(
                 {
@@ -242,12 +311,6 @@ class BedrockLLMClient:
 
         start = time.perf_counter()
         client = boto3.client("bedrock-runtime", region_name=self.settings.aws_region)
-        prompt = (
-            "Polish the following B2B CNC quotation reply email for clarity and professionalism. "
-            "CRITICAL: Keep EVERY number, part number, MYR price, discount percentage, and hold reason IDENTICAL. "
-            "Do not invent or modify any figure.\n\n"
-            f"{base_draft}"
-        )
         resp = client.converse(
             modelId=self.settings.bedrock_model_id,
             messages=[{"role": "user", "content": [{"text": prompt}]}],

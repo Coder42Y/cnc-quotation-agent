@@ -23,6 +23,9 @@ class Settings:
         os.getenv("HIGH_VALUE_APPROVAL_THRESHOLD_MYR", "50000.0")
     )
     local_memory_path: str = os.getenv("LOCAL_MEMORY_PATH", ".data/memory_store.json")
+    pi_ssh_host: str = os.getenv("PI_SSH_HOST", "").strip()
+    pi_ssh_key: str = os.getenv("PI_SSH_KEY", "").strip()
+    pi_model: str = os.getenv("PI_MODEL", "").strip()
 
 
 def get_settings() -> Settings:
@@ -40,4 +43,7 @@ def get_settings() -> Settings:
             os.getenv("HIGH_VALUE_APPROVAL_THRESHOLD_MYR", "50000.0")
         ),
         local_memory_path=os.getenv("LOCAL_MEMORY_PATH", ".data/memory_store.json"),
+        pi_ssh_host=os.getenv("PI_SSH_HOST", "").strip(),
+        pi_ssh_key=os.getenv("PI_SSH_KEY", "").strip(),
+        pi_model=os.getenv("PI_MODEL", "").strip(),
     )

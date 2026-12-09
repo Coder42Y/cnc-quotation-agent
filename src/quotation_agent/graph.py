@@ -97,7 +97,11 @@ def build_quotation_graph(
             "execution_mode": cfg.execution_mode,
             "inference_region": cfg.aws_region,
             "data_residency_region": cfg.data_residency_region,
-            "model_id": cfg.bedrock_model_id if cfg.execution_mode == "agentcore" else "local-deterministic-fallback",
+            "model_id": (
+                cfg.bedrock_model_id
+                if cfg.execution_mode == "agentcore"
+                else (f"pi-runtime ({cfg.pi_model or 'default'})" if cfg.execution_mode == "pi" else "local-deterministic-fallback")
+            ),
             "sources_used": rfq.sources_used,
             "customer_memory": state.get("customer_memory", {}),
             "llm_usage": list(llm.usage_records),
