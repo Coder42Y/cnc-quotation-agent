@@ -10,9 +10,9 @@ from langgraph.graph import END, START, StateGraph
 
 from quotation_agent.config import Settings, get_settings
 from quotation_agent.gateway_adapter import GatewayToolAdapter
-from quotation_agent.llm_client import BedrockLLMClient
+from quotation_agent.llm_client import BedrockLLMClient, summarize_usage
 from quotation_agent.memory_adapter import MemoryAdapter
-from quotation_agent.models import CanonicalRFQ, QuotationResult
+from quotation_agent.models import CanonicalRFQ, PricingPolicy, QuotationResult
 from quotation_agent.normalizer import normalize_and_merge_sources
 
 
@@ -20,6 +20,9 @@ class QuotationGraphState(TypedDict, total=False):
     file_paths: list[str]
     raw_email_text: Optional[str]
     quote_date: Optional[str]
+    pricing_policy: Optional[PricingPolicy]
+    persist: bool
+    usage_start: int
     canonical_rfq: CanonicalRFQ
     customer_memory: dict[str, Any]
     quotation_result: QuotationResult
@@ -39,12 +42,15 @@ def build_quotation_graph(
 
     def ingest_and_normalize_node(state: QuotationGraphState) -> dict[str, Any]:
         start = time.perf_counter()
+        usage_start = len(llm.usage_records)
         paths = [Path(p) for p in state.get("file_paths", [])]
         rfq = normalize_and_merge_sources(
             file_paths=paths,
             raw_email_text=state.get("raw_email_text"),
             email_extractor=llm,
         )
+        if not rfq.parts:
+            raise ValueError("No RFQ parts found. Supply a part table or readable part specifications; scanned PDFs need a text layer.")
         trace = list(state.get("trace_events", []))
         trace.append(
             {
@@ -55,7 +61,7 @@ def build_quotation_graph(
                 "conflicts_detected": len(rfq.conflicts),
             }
         )
-        return {"canonical_rfq": rfq, "trace_events": trace}
+        return {"canonical_rfq": rfq, "trace_events": trace, "usage_start": usage_start}
 
     def recall_memory_node(state: QuotationGraphState) -> dict[str, Any]:
         rfq = state["canonical_rfq"]
@@ -66,7 +72,9 @@ def build_quotation_graph(
 
     def price_via_gateway_node(state: QuotationGraphState) -> dict[str, Any]:
         rfq = state["canonical_rfq"]
-        result, gw_trace = gw.invoke_pricing_tool(rfq, quote_date=state.get("quote_date"))
+        policy = state.get("pricing_policy")
+        kwargs = {"policy": policy} if policy is not None else {}
+        result, gw_trace = gw.invoke_pricing_tool(rfq, quote_date=state.get("quote_date"), **kwargs)
         trace = list(state.get("trace_events", []))
         trace.append({"node": "price_via_gateway", **gw_trace})
         return {"quotation_result": result, "trace_events": trace}
@@ -77,7 +85,7 @@ def build_quotation_graph(
         result = state["quotation_result"]
 
         result.reply_email_draft = llm.draft_reply_email(rfq, result)
-        persist_trace = mem.persist_quote_event(rfq, result)
+        persist_trace = mem.persist_quote_event(rfq, result) if state.get("persist", True) else {"operation": "skipped_preview"}
 
         trace = list(state.get("trace_events", []))
         trace.append(
@@ -87,11 +95,6 @@ def build_quotation_graph(
                 "memory_persist": persist_trace,
             }
         )
-
-        total_input_tokens = sum(u.get("input_tokens", 0) for u in llm.usage_records)
-        total_output_tokens = sum(u.get("output_tokens", 0) for u in llm.usage_records)
-        total_cost_usd = round(sum(u.get("estimated_cost_usd", 0.0) for u in llm.usage_records), 6)
-        total_cost_myr = round(sum(u.get("estimated_cost_myr", 0.0) for u in llm.usage_records), 4)
 
         result.execution_metadata = {
             "execution_mode": cfg.execution_mode,
@@ -104,11 +107,7 @@ def build_quotation_graph(
             ),
             "sources_used": rfq.sources_used,
             "customer_memory": state.get("customer_memory", {}),
-            "llm_usage": list(llm.usage_records),
-            "total_input_tokens": total_input_tokens,
-            "total_output_tokens": total_output_tokens,
-            "estimated_cost_usd": total_cost_usd,
-            "estimated_cost_myr": total_cost_myr,
+            **summarize_usage(llm.usage_records[state["usage_start"]:]),
             "trace_events": trace,
         }
         return {"quotation_result": result, "trace_events": trace}
@@ -133,6 +132,9 @@ def run_quotation_workflow(
     raw_email_text: Optional[str] = None,
     quote_date: Optional[str] = None,
     settings: Optional[Settings] = None,
+    policy: Optional[PricingPolicy] = None,
+    *,
+    persist: bool = True,
 ) -> tuple[CanonicalRFQ, QuotationResult]:
     compiled = build_quotation_graph(settings=settings)
     final_state = compiled.invoke(
@@ -140,6 +142,8 @@ def run_quotation_workflow(
             "file_paths": [str(p) for p in file_paths],
             "raw_email_text": raw_email_text,
             "quote_date": quote_date,
+            "pricing_policy": policy,
+            "persist": persist,
             "trace_events": [],
         }
     )

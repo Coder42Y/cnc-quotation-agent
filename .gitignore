@@ -1,5 +1,6 @@
 # Local private context & raw Drive screenshots (never push to public repo)
 HANDOFF.md
+.task_prompt.md
 brief/
 
 # Python & virtual environments

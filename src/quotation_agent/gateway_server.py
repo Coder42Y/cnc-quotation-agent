@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from quotation_agent import pricing_engine
 from quotation_agent.config import get_settings
-from quotation_agent.models import CanonicalRFQ, PartSpecInput, PricedLine
+from quotation_agent.models import CanonicalRFQ, PartSpecInput, PricedLine, PricingPolicy
 
 app = FastAPI(title="Quotation pricing tools")
 PROTOCOL_VERSION = "2025-06-18"
@@ -31,9 +31,10 @@ class PriceRFQ(Tool):
     name = "price_canonical_rfq"
     rfq: CanonicalRFQ
     quote_date: str | None = None
+    policy: PricingPolicy | None = None
 
     def run(self) -> dict[str, Any]:
-        return pricing_engine.price_canonical_rfq(self.rfq, quote_date=self.quote_date).model_dump(mode="json")
+        return pricing_engine.price_canonical_rfq(self.rfq, quote_date=self.quote_date, policy=self.policy).model_dump(mode="json")
 
 
 class SimulateDiscount(Tool):

@@ -17,7 +17,7 @@ from botocore.awsrequest import AWSRequest
 from botocore.exceptions import NoCredentialsError
 
 from quotation_agent.config import Settings, get_settings
-from quotation_agent.models import CanonicalRFQ, QuotationResult
+from quotation_agent.models import CanonicalRFQ, PricingPolicy, QuotationResult
 from quotation_agent.pricing_engine import price_canonical_rfq
 
 
@@ -28,7 +28,7 @@ class GatewayToolAdapter:
         self.settings = settings or get_settings()
 
     def invoke_pricing_tool(
-        self, rfq: CanonicalRFQ, quote_date: Optional[str] = None
+        self, rfq: CanonicalRFQ, quote_date: Optional[str] = None, policy: Optional[PricingPolicy] = None
     ) -> tuple[QuotationResult, dict[str, Any]]:
         start = time.perf_counter()
 
@@ -45,6 +45,7 @@ class GatewayToolAdapter:
                     "arguments": {
                         "rfq": rfq.model_dump(mode="json"),
                         "quote_date": quote_date,
+                        **({"policy": policy.model_dump(mode="json")} if policy is not None else {}),
                     },
                 },
             }
@@ -73,9 +74,11 @@ class GatewayToolAdapter:
                 raise RuntimeError(f"AgentCore Gateway tool error: {body['error']}")
             result_data = body["result"]["structuredContent"]
             result = QuotationResult.model_validate(result_data)
+            if policy is not None and result.pricing_policy != policy:
+                raise RuntimeError("Gateway did not apply the requested pricing policy; deploy the matching tool version.")
             transport = f"agentcore-gateway-mcp ({self.settings.agentcore_gateway_url})"
         else:
-            result = price_canonical_rfq(rfq, settings=self.settings, quote_date=quote_date)
+            result = price_canonical_rfq(rfq, settings=self.settings, quote_date=quote_date, policy=policy)
             transport = "local-gateway-inprocess"
 
         duration_ms = round((time.perf_counter() - start) * 1000, 2)

@@ -120,6 +120,7 @@ class MemoryAdapter:
         actor_id = _slugify(rfq.customer_name)
         summary_payload = {
             "quote_no": result.quote_no,
+            "revision": result.revision,
             "rfq_id": result.rfq_id,
             "quote_date": result.quote_date,
             "grand_total_myr": result.grand_total,
@@ -128,6 +129,7 @@ class MemoryAdapter:
             "hold_parts": [h.part_no for h in result.hold_lines],
             "conflict_parts": [c.part_no for c in rfq.conflicts],
             "timestamp": datetime.now(timezone.utc).isoformat(),
+            **({"followup": result.execution_metadata["followup"]} if "followup" in result.execution_metadata else {}),
         }
 
         if self._use_agentcore():

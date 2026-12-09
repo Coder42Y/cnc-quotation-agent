@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+from html import escape
 from io import BytesIO
 from pathlib import Path
-from typing import Optional
 
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
@@ -128,7 +128,9 @@ def build_quotation_pdf_bytes(result: QuotationResult) -> bytes:
     story.append(Spacer(1, 8))
 
     # Quoted line items table
-    story.append(Paragraph("1. Quoted Line Items (Standard Volume-Tier Pricing)", section_style))
+    flat = result.pricing_policy.approved_discount_pct if result.pricing_policy else None
+    pricing_label = "Standard Volume-Tier Pricing" if flat is None else f"Approved {flat:g}% Flat Discount"
+    story.append(Paragraph(f"1. Quoted Line Items ({pricing_label})", section_style))
     quoted_rows = [
         [
             "Line",
@@ -144,7 +146,7 @@ def build_quotation_pdf_bytes(result: QuotationResult) -> bytes:
     for line in result.quoted_lines:
         status_tag = " [QTY CONFLICT]" if line.status == LineStatus.CONFLICT_FLAGGED else ""
         desc_para = Paragraph(
-            f"<b>{line.part_no}</b>{status_tag}<br/>{line.description} ({line.finish})",
+            f"<b>{escape(line.part_no)}</b>{status_tag}<br/>{escape(line.description)} ({escape(line.finish)})",
             cell_style,
         )
         quoted_rows.append(
@@ -154,7 +156,7 @@ def build_quotation_pdf_bytes(result: QuotationResult) -> bytes:
                 line.material,
                 line.qty_display,
                 f"{line.list_unit_price:,.2f}" if line.list_unit_price is not None else "-",
-                f"{line.discount_pct:.0f}%",
+                f"{line.discount_pct:g}%",
                 f"{line.final_unit_price:,.2f}" if line.final_unit_price is not None else "-",
                 f"{line.line_total:,.2f}" if line.line_total is not None else "-",
             ]
@@ -176,6 +178,7 @@ def build_quotation_pdf_bytes(result: QuotationResult) -> bytes:
     quoted_tbl = Table(
         quoted_rows,
         colWidths=[11 * mm, 55 * mm, 18 * mm, 16 * mm, 19 * mm, 13 * mm, 20 * mm, 26 * mm],
+        repeatRows=1,
     )
     quoted_tbl.setStyle(
         TableStyle(
@@ -206,10 +209,10 @@ def build_quotation_pdf_bytes(result: QuotationResult) -> bytes:
             hold_rows.append(
                 [
                     str(h.line_no),
-                    Paragraph(f"<b>{h.part_no}</b><br/>{h.description}", cell_style),
+                    Paragraph(f"<b>{escape(h.part_no)}</b><br/>{escape(h.description)}", cell_style),
                     h.material,
                     h.qty_display,
-                    Paragraph(h.hold_reason or "Pending clarification", cell_style),
+                    Paragraph(escape(h.hold_reason or "Pending clarification"), cell_style),
                 ]
             )
         hold_tbl = Table(hold_rows, colWidths=[11 * mm, 44 * mm, 19 * mm, 24 * mm, 80 * mm])
@@ -234,7 +237,7 @@ def build_quotation_pdf_bytes(result: QuotationResult) -> bytes:
     story.append(Spacer(1, 8))
     story.append(Paragraph("3. Commercial Assumptions & Notes", section_style))
     for assumption in result.assumptions:
-        story.append(Paragraph(f"• {assumption}", bullet_style))
+        story.append(Paragraph(f"• {escape(assumption)}", bullet_style))
 
     doc.build(story)
     return buf.getvalue()

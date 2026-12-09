@@ -16,6 +16,7 @@ from quotation_agent.models import (
     LineStatus,
     PartSpecInput,
     PricedLine,
+    PricingPolicy,
     QuotationResult,
     ReviewFlag,
 )
@@ -24,46 +25,37 @@ from quotation_agent.models import (
 # Standard Reference Tables (MYR)
 # ---------------------------------------------------------------------------
 
-MATERIAL_PRICE_TABLE_MYR_PER_KG: dict[str, float] = {
-    "AL6061": 18.00,
-    "SS304": 22.00,
-}
-
-SETUP_COST_PER_LINE_MYR: float = 250.00
-ANODISE_COST_PER_PART_MYR: float = 1.50
-MAX_STANDARD_DISCOUNT_PCT: float = 8.0
+_STANDARD = PricingPolicy()
+MATERIAL_PRICE_TABLE_MYR_PER_KG = _STANDARD.material_prices_myr_per_kg.copy()
+SETUP_COST_PER_LINE_MYR = _STANDARD.setup_cost_per_line_myr
+ANODISE_COST_PER_PART_MYR = _STANDARD.anodise_cost_per_part_myr
+MAX_STANDARD_DISCOUNT_PCT = _STANDARD.max_standard_discount_pct
 
 
-def resolve_material_price(material: Optional[str]) -> Optional[tuple[str, float]]:
+def resolve_material_price(material: Optional[str], policy: PricingPolicy = _STANDARD) -> Optional[tuple[str, float]]:
     if not material:
         return None
-    key = material.strip().upper().replace(" ", "")
-    if key in MATERIAL_PRICE_TABLE_MYR_PER_KG:
-        return key, MATERIAL_PRICE_TABLE_MYR_PER_KG[key]
+    key = "".join(material.upper().split())
+    if key in policy.material_prices_myr_per_kg:
+        return key, policy.material_prices_myr_per_kg[key]
     return None
 
 
-def resolve_machine_rate(tolerance_mm: Optional[float]) -> Optional[tuple[str, float, str]]:
+def resolve_machine_rate(tolerance_mm: Optional[float], policy: PricingPolicy = _STANDARD) -> Optional[tuple[str, float, str]]:
     """Return (machine_type, rate_myr_per_min, rule_description) or None if out of spec."""
     if tolerance_mm is None:
         return None
     tol = abs(tolerance_mm)
     if tol >= 0.05:
-        return (
-            "CNC 3-axis",
-            2.00,
-            f"Tolerance ±{tol:.3g} mm >= ±0.05 mm -> CNC 3-axis @ MYR 2.00/min",
-        )
+        rate = policy.cnc_3axis_rate_myr_per_min
+        return "CNC 3-axis", rate, f"Tolerance ±{tol:.3g} mm >= ±0.05 mm -> CNC 3-axis @ MYR {rate:.2f}/min"
     if tol >= 0.02:
-        return (
-            "CNC 5-axis",
-            3.50,
-            f"Tolerance ±{tol:.3g} mm in [±0.02, ±0.05) mm -> CNC 5-axis @ MYR 3.50/min",
-        )
+        rate = policy.cnc_5axis_rate_myr_per_min
+        return "CNC 5-axis", rate, f"Tolerance ±{tol:.3g} mm in [±0.02, ±0.05) mm -> CNC 5-axis @ MYR {rate:.2f}/min"
     return None
 
 
-def resolve_finish_cost(finish: Optional[str]) -> tuple[str, float, str]:
+def resolve_finish_cost(finish: Optional[str], policy: PricingPolicy = _STANDARD) -> tuple[str, float, str]:
     normalized = (finish or "None").strip()
     lower = normalized.lower()
     if lower in ("", "none", "no finish", "n/a", "-"):
@@ -72,8 +64,8 @@ def resolve_finish_cost(finish: Optional[str]) -> tuple[str, float, str]:
         label = "Clear anodise" if "clear" in lower else "Anodise"
         return (
             label,
-            ANODISE_COST_PER_PART_MYR,
-            f"Finish: {label} -> standard Anodise rate MYR {ANODISE_COST_PER_PART_MYR:.2f}/part",
+            policy.anodise_cost_per_part_myr,
+            f"Finish: {label} -> standard Anodise rate MYR {policy.anodise_cost_per_part_myr:.2f}/part",
         )
     raise ValueError(f"Unsupported finish specification: {finish}")
 
@@ -86,25 +78,49 @@ def resolve_volume_discount_pct(qty: int) -> tuple[float, str]:
     return 0.0, f"Qty {qty:,} < 500 pcs -> 0.0% standard volume discount"
 
 
+def _price_after_discount(qty: int, listed: float, policy: PricingPolicy, trace: list[str]) -> tuple[float, float, float]:
+    tier, rule = resolve_volume_discount_pct(qty)
+    if policy.approved_discount_pct is not None:
+        discount = policy.approved_discount_pct
+        trace.append(f"Sales Manager approved flat {discount:g}% discount instead of the {tier:g}% volume tier")
+    else:
+        discount = min(tier, policy.max_standard_discount_pct)
+        trace.append(rule)
+        if discount < tier:
+            trace.append(f"Policy cap limits {tier:g}% tier to {discount:g}%")
+    final = round(listed * (1 - discount / 100), 2)
+    total = round(final * qty, 2)
+    trace.extend([
+        f"Final unit price = MYR {listed:.2f} x (1 - {discount:g}%) = MYR {final:.2f}",
+        f"Line total = {qty:,} x MYR {final:.2f} = MYR {total:,.2f}",
+    ])
+    return discount, final, total
+
+
 def price_single_part(
     part: PartSpecInput,
     line_no: int,
     target_gross_margin: float = 0.25,
     override_qty: Optional[int] = None,
     has_conflict: bool = False,
+    policy: Optional[PricingPolicy] = None,
 ) -> tuple[PricedLine, list[ReviewFlag]]:
     """Deterministically price one part or place it ON_HOLD with auditable reasons."""
+    policy = policy or PricingPolicy(target_gross_margin=target_gross_margin)
+    target_gross_margin = policy.target_gross_margin
     qty = override_qty if override_qty is not None else part.qty
     flags: list[ReviewFlag] = []
     hold_reasons: list[str] = []
     rule_trace: list[str] = []
+    if has_conflict:
+        rule_trace.append(f"Unresolved source conflict: using provisional quantity {qty}")
 
     finish_label = (part.finish or "None").strip()
     qty_display = f"{qty:,}" if qty is not None else (part.qty_raw or "TBC")
 
     # 1. Check quantity
     if qty is None or qty <= 0:
-        reason = f"Quantity missing ({part.qty_raw or 'TBC'}); cannot amortize MYR {SETUP_COST_PER_LINE_MYR:.2f} setup cost."
+        reason = f"Quantity missing ({part.qty_raw or 'TBC'}); cannot amortize MYR {policy.setup_cost_per_line_myr:.2f} setup cost."
         hold_reasons.append(reason)
         flags.append(
             ReviewFlag(
@@ -118,20 +134,40 @@ def price_single_part(
             )
         )
 
+    manual = policy.manual_unit_prices_myr.get(part.part_no.strip().upper())
+    if manual is not None:
+        listed = round(manual, 2)
+        rule_trace.append(f"Engineering override: MYR {listed:.2f}/unit list price; standard cost and margin not inferred")
+        if qty is None or qty <= 0:
+            discount, final, total = 0.0, None, None
+            status = LineStatus.ON_HOLD
+            rule_trace.extend(f"HOLD: {reason}" for reason in hold_reasons)
+        else:
+            discount, final, total = _price_after_discount(qty, listed, policy, rule_trace)
+            status = LineStatus.CONFLICT_FLAGGED if has_conflict else LineStatus.QUOTED
+        return PricedLine(
+            line_no=line_no, part_no=part.part_no, description=part.description,
+            material=part.material or "Unknown", qty=qty, qty_display=qty_display,
+            tolerance_mm=part.tolerance_mm, mass_kg=part.mass_kg, cycle_min=part.cycle_min,
+            finish=finish_label, status=status, hold_reason=" ".join(hold_reasons) or None,
+            list_unit_price=listed, discount_pct=discount, final_unit_price=final,
+            line_total=total, rule_trace=rule_trace,
+        ), flags
+
     # 2. Check material
-    mat_lookup = resolve_material_price(part.material)
+    mat_lookup = resolve_material_price(part.material, policy)
     if mat_lookup is None:
-        reason = f"Material '{part.material}' is not in the standard price list (AL6061, SS304)."
+        reason = f"Material '{part.material}' is not in the standard price list ({', '.join(policy.material_prices_myr_per_kg) or 'empty'})."
         hold_reasons.append(reason)
     else:
         mat_code, mat_price = mat_lookup
         rule_trace.append(f"Material table [{mat_code}]: MYR {mat_price:.2f}/kg")
 
     # 3. Check tolerance / machine rate
-    machine_lookup = resolve_machine_rate(part.tolerance_mm)
+    machine_lookup = resolve_machine_rate(part.tolerance_mm, policy)
     if machine_lookup is None:
-        tol_str = f"±{part.tolerance_mm} mm" if part.tolerance_mm is not None else (part.tolerance_raw or "unspecified")
-        reason = f"Tolerance {tol_str} is tighter than ±0.02 mm (no standard CNC machine rate)."
+        reason = (f"Tolerance ±{part.tolerance_mm} mm is tighter than ±0.02 mm (no standard CNC machine rate)."
+                  if part.tolerance_mm is not None else "Tolerance unspecified (no standard CNC machine rate).")
         hold_reasons.append(reason)
     else:
         machine_type, machine_rate, machine_rule = machine_lookup
@@ -140,25 +176,27 @@ def price_single_part(
     # 4. Check mass & cycle time
     if part.mass_kg is None or part.cycle_min is None:
         hold_reasons.append("Missing mass (kg) or cycle time (min).")
+    elif part.mass_kg < 0 or part.cycle_min < 0:
+        hold_reasons.append("Negative mass or cycle time is invalid.")
 
     # 5. Check finish
     finish_cost = 0.0
     try:
-        finish_label, finish_cost, finish_rule = resolve_finish_cost(part.finish)
+        finish_label, finish_cost, finish_rule = resolve_finish_cost(part.finish, policy)
         rule_trace.append(finish_rule)
     except ValueError as exc:
         hold_reasons.append(str(exc))
 
-    # Emit OUT_OF_SPEC engineering flag if material/tolerance failed
-    if mat_lookup is None or machine_lookup is None:
-        spec_reasons = [r for r in hold_reasons if "Material" in r or "Tolerance" in r]
+    # Emit an engineering flag for specifications that block standard pricing.
+    spec_reasons = [r for r in hold_reasons if not r.startswith("Quantity missing")]
+    if spec_reasons:
         extra_note = f" Notes: {'; '.join(part.notes)}" if part.notes else ""
         flags.append(
             ReviewFlag(
                 severity="HIGH",
                 category="OUT_OF_SPEC",
                 part_no=part.part_no,
-                summary=f"{part.part_no}: Non-standard material/tolerance — engineering review required",
+                summary=f"{part.part_no}: Non-standard or incomplete specification — engineering review required",
                 details=" ".join(spec_reasons) + extra_note,
                 recommended_action="Route to Manufacturing Engineer for custom material sourcing, precision machining feasibility, and manual cost estimate.",
                 owner="Manufacturing Engineer",
@@ -193,26 +231,20 @@ def price_single_part(
 
     material_cost = round(part.mass_kg * mat_price, 4)
     machining_cost = round(part.cycle_min * machine_rate, 4)
-    setup_per_unit = round(SETUP_COST_PER_LINE_MYR / qty, 4)
+    setup_per_unit = round(policy.setup_cost_per_line_myr / qty, 4)
     unit_cost = round(material_cost + machining_cost + finish_cost + setup_per_unit, 2)
 
     list_unit_price = round(unit_cost / (1.0 - target_gross_margin), 2)
-    discount_pct, discount_rule = resolve_volume_discount_pct(qty)
-    final_unit_price = round(list_unit_price * (1.0 - discount_pct / 100.0), 2)
-    line_total = round(final_unit_price * qty, 2)
-
     rule_trace.extend(
         [
             f"Material cost: {part.mass_kg:.2f} kg x MYR {mat_price:.2f}/kg = MYR {material_cost:.2f}",
             f"Machining cost: {part.cycle_min:.2g} min x MYR {machine_rate:.2f}/min = MYR {machining_cost:.2f}",
-            f"Setup amortization: MYR {SETUP_COST_PER_LINE_MYR:.2f} / {qty:,} = MYR {setup_per_unit:.2f}/unit",
+            f"Setup amortization: MYR {policy.setup_cost_per_line_myr:.2f} / {qty:,} = MYR {setup_per_unit:.2f}/unit",
             f"Unit cost = MYR {unit_cost:.2f}",
-            f"Gross margin ({int(target_gross_margin * 100)}%): MYR {unit_cost:.2f} / (1 - {target_gross_margin:.2f}) = MYR {list_unit_price:.2f}",
-            discount_rule,
-            f"Final unit price = MYR {list_unit_price:.2f} x (1 - {discount_pct:.1f}%) = MYR {final_unit_price:.2f}",
-            f"Line total = {qty:,} x MYR {final_unit_price:.2f} = MYR {line_total:,.2f}",
+            f"Gross margin ({target_gross_margin * 100:g}%): MYR {unit_cost:.2f} / (1 - {target_gross_margin:g}) = MYR {list_unit_price:.2f}",
         ]
     )
+    discount_pct, final_unit_price, line_total = _price_after_discount(qty, list_unit_price, policy, rule_trace)
 
     return (
         PricedLine(
@@ -246,16 +278,18 @@ def price_single_part(
 
 def simulate_discount_margin_impact(
     quoted_lines: list[PricedLine], requested_discount_pct: float
-) -> dict[str, float]:
-    """Deterministically compute revenue and gross margin impact of a flat requested discount."""
+) -> dict[str, float | None]:
+    """Compute revenue; portfolio cost and margin are unknown if any quoted cost is unknown."""
+    has_unknown_cost = False
     total_cost = 0.0
     standard_revenue = 0.0
     requested_revenue = 0.0
 
     for line in quoted_lines:
-        if line.qty is None or line.unit_cost is None or line.list_unit_price is None or line.line_total is None:
+        if line.qty is None or line.list_unit_price is None or line.line_total is None:
             continue
-        total_cost += line.unit_cost * line.qty
+        has_unknown_cost |= line.unit_cost is None
+        total_cost += (line.unit_cost or 0) * line.qty
         standard_revenue += line.line_total
         sim_unit = round(line.list_unit_price * (1.0 - requested_discount_pct / 100.0), 2)
         requested_revenue += round(sim_unit * line.qty, 2)
@@ -264,12 +298,12 @@ def simulate_discount_margin_impact(
     req_margin_pct = ((requested_revenue - total_cost) / requested_revenue * 100.0) if requested_revenue else 0.0
 
     return {
-        "total_cost_myr": round(total_cost, 2),
+        "total_cost_myr": None if has_unknown_cost else round(total_cost, 2),
         "standard_revenue_myr": round(standard_revenue, 2),
         "requested_revenue_myr": round(requested_revenue, 2),
         "revenue_delta_myr": round(requested_revenue - standard_revenue, 2),
-        "standard_gross_margin_pct": round(std_margin_pct, 2),
-        "requested_gross_margin_pct": round(req_margin_pct, 2),
+        "standard_gross_margin_pct": None if has_unknown_cost else round(std_margin_pct, 2),
+        "requested_gross_margin_pct": None if has_unknown_cost else round(req_margin_pct, 2),
     }
 
 
@@ -277,9 +311,14 @@ def price_canonical_rfq(
     rfq: CanonicalRFQ,
     settings: Optional[Settings] = None,
     quote_date: Optional[str] = None,
+    policy: Optional[PricingPolicy] = None,
 ) -> QuotationResult:
     """Run full deterministic pricing, conflict annotation, and approval routing on a CanonicalRFQ."""
     cfg = settings or get_settings()
+    policy = PricingPolicy.model_validate(policy.model_dump()) if policy is not None else PricingPolicy(
+        target_gross_margin=cfg.target_gross_margin,
+        high_value_approval_threshold_myr=cfg.high_value_approval_threshold_myr,
+    )
     conflict_parts = {c.part_no for c in rfq.conflicts}
     parts_by_no = {p.part_no: p for p in rfq.parts}
 
@@ -292,7 +331,7 @@ def price_canonical_rfq(
         priced, line_flags = price_single_part(
             part=part,
             line_no=line_no,
-            target_gross_margin=cfg.target_gross_margin,
+            policy=policy,
             has_conflict=(part.part_no in conflict_parts),
         )
         review_flags.extend(line_flags)
@@ -316,14 +355,14 @@ def price_canonical_rfq(
                     alt_line, _ = price_single_part(
                         part=part_obj,
                         line_no=part_obj.line_no or 0,
-                        target_gross_margin=cfg.target_gross_margin,
+                        policy=policy,
                         override_qty=val,
                     )
                     if alt_line.final_unit_price is not None and alt_line.line_total is not None:
                         note = (
                             f"Reference price for {conflict.part_no} at {val:,} pcs ({src}): "
                             f"MYR {alt_line.final_unit_price:.2f}/unit "
-                            f"({alt_line.discount_pct:.0f}% volume tier), "
+                            f"({alt_line.discount_pct:g}% {'approved flat discount' if policy.approved_discount_pct is not None else 'volume tier'}), "
                             f"line total MYR {alt_line.line_total:,.2f}."
                         )
                         alt_qty_notes.append(note)
@@ -350,39 +389,45 @@ def price_canonical_rfq(
     # Approval routing
     needs_sales_manager = False
 
-    if rfq.requested_discount_pct is not None and rfq.requested_discount_pct > MAX_STANDARD_DISCOUNT_PCT:
+    request = rfq.requested_discount_pct
+    cap = policy.max_standard_discount_pct
+    if request is not None and request > cap and policy.approved_discount_pct is None and request != policy.rejected_discount_pct:
         needs_sales_manager = True
-        sim = simulate_discount_margin_impact(quoted_lines, rfq.requested_discount_pct)
+        sim = simulate_discount_margin_impact(quoted_lines, request)
+        impact = (
+            f"Gross margin {sim['standard_gross_margin_pct']:.1f}% → {sim['requested_gross_margin_pct']:.1f}%."
+            if sim['standard_gross_margin_pct'] is not None
+            else "Overall gross margin unavailable: at least one engineering override has no standard unit cost."
+        )
         review_flags.append(
             ReviewFlag(
                 severity="HIGH",
                 category="DISCOUNT_APPROVAL",
                 part_no=None,
-                summary=f"Non-standard {rfq.requested_discount_pct:.0f}% discount requested (exceeds {MAX_STANDARD_DISCOUNT_PCT:.0f}% cap)",
+                summary=f"Non-standard {request:g}% discount requested (exceeds {cap:g}% cap)",
                 details=(
-                    f"Buyer requested {rfq.requested_discount_pct:.0f}% off ({rfq.requested_discount_reason or 'no reason given'}). "
-                    f"PDF issued at standard volume-tier pricing (MYR {sim['standard_revenue_myr']:,.2f}, "
-                    f"gross margin {sim['standard_gross_margin_pct']:.1f}%). "
-                    f"If {rfq.requested_discount_pct:.0f}% flat discount is approved, revenue drops by "
-                    f"MYR {abs(sim['revenue_delta_myr']):,.2f} to MYR {sim['requested_revenue_myr']:,.2f} "
-                    f"(gross margin compressed to {sim['requested_gross_margin_pct']:.1f}%)."
+                    f"Buyer requested {request:g}% off ({rfq.requested_discount_reason or 'no reason given'}). "
+                    f"PDF issued at standard volume-tier pricing (MYR {sim['standard_revenue_myr']:,.2f}). "
+                    f"At {request:g}% flat discount, revenue would be MYR {sim['requested_revenue_myr']:,.2f} "
+                    f"(change {sim['revenue_delta_myr']:+,.2f} MYR). {impact}"
                 ),
-                recommended_action="Sales Manager to approve, counter-offer, or decline the 15% new-customer discount.",
+                recommended_action=f"Sales Manager to approve, counter-offer, or decline the {request:g}% discount.",
                 owner="Sales Manager",
             )
         )
 
-    if grand_total >= cfg.high_value_approval_threshold_myr:
+    threshold = policy.high_value_approval_threshold_myr
+    if grand_total >= threshold:
         needs_sales_manager = True
         review_flags.append(
             ReviewFlag(
                 severity="MEDIUM",
                 category="HIGH_VALUE_APPROVAL",
                 part_no=None,
-                summary=f"Large quote MYR {grand_total:,.2f} exceeds MYR {cfg.high_value_approval_threshold_myr:,.2f} threshold",
+                summary=f"Large quote MYR {grand_total:,.2f} meets MYR {threshold:,.2f} approval threshold",
                 details=(
                     f"Quoted subtotal MYR {grand_total:,.2f} (excluding {len(hold_lines)} held lines) "
-                    f"exceeds the MYR {cfg.high_value_approval_threshold_myr:,.2f} auto-approval limit."
+                    f"is at or above the MYR {threshold:,.2f} approval threshold."
                 ),
                 recommended_action="Route to Sales Manager for standard large-quote sign-off.",
                 owner="Sales Manager",
@@ -421,19 +466,35 @@ def price_canonical_rfq(
 
     assumptions = [
         "All prices are in Malaysian Ringgit (MYR), excluding SST / applicable taxes.",
-        f"Selling prices target a {int(cfg.target_gross_margin * 100)}% gross margin using List Price = Unit Cost / (1 - {cfg.target_gross_margin:.2f}).",
-        "Standard volume discounts apply per line item: 0% (<500 pcs), 5% (500-999 pcs), 8% (>=1,000 pcs).",
-        "Setup cost (MYR 250.00/line) is amortized over each line's order quantity.",
-        "Clear anodise is priced at the standard Anodise rate (MYR 1.50/part).",
+        f"Standard list prices target a {policy.target_gross_margin * 100:g}% gross margin: Unit Cost / (1 - {policy.target_gross_margin:g}).",
+        (f"Sales Manager approved a flat {policy.approved_discount_pct:g}% discount in place of standard volume tiers."
+         if policy.approved_discount_pct is not None else
+         f"Standard discounts per line: 0% (<500 pcs), {min(5, cap):g}% (500-999 pcs), {min(8, cap):g}% (>=1,000 pcs)."),
+        f"Setup cost (MYR {policy.setup_cost_per_line_myr:.2f}/line) is amortized over each standard line's quantity.",
+        f"Clear anodise is priced at the standard Anodise rate (MYR {policy.anodise_cost_per_part_myr:.2f}/part)."
         f"Quotation validity: 30 calendar days from issue date. Target delivery: {delivery_terms} (subject to capacity & drawing confirmation).",
         "Held items (ON HOLD) are excluded from the quoted grand total until missing/custom specifications are resolved.",
     ]
     assumptions.extend(alt_qty_notes)
 
-    quote_no = f"QT-{rfq.rfq_id.replace('RFQ-', '')}"
+    suffix = f"-R{policy.revision}" if policy.revision > 1 else ""
+    quote_no = f"QT-{rfq.rfq_id.removeprefix('RFQ-')}{suffix}"
+    trace = [
+        f"Revision R{policy.revision}: {quote_no}",
+        f"Subtotal: sum of list unit prices × quantities = MYR {subtotal_before_discount:,.2f}",
+        f"Grand total: sum of {len(quoted_lines)} quoted line totals = MYR {grand_total:,.2f}; {len(hold_lines)} held lines excluded",
+        f"Total discount: MYR {subtotal_before_discount:,.2f} - MYR {grand_total:,.2f} = MYR {total_discount_amount:,.2f}",
+        f"High-value gate: MYR {grand_total:,.2f} {'≥' if grand_total >= threshold else '<'} MYR {threshold:,.2f}; {approval_status.value}",
+    ]
+    if policy.rejected_discount_pct is not None:
+        trace.append(f"Sales Manager rejected {policy.rejected_discount_pct:g}% discount")
+    trace.extend(f"{flag.category}: {flag.details}" for flag in review_flags if flag.category == "DISCOUNT_APPROVAL")
 
     return QuotationResult(
         quote_no=quote_no,
+        revision=policy.revision,
+        pricing_policy=policy,
+        rule_trace=trace,
         rfq_id=rfq.rfq_id,
         quote_date=quote_date or date.today().isoformat(),
         validity_days=30,
