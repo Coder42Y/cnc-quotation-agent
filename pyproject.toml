@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "axrail-quotation-agent"
+version = "0.1.0"
+description = "AI Quotation Agent on Amazon Bedrock AgentCore & LangGraph"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "boto3>=1.37.0",
+    "pydantic>=2.7.0",
+    "langgraph>=0.3.0",
+    "langchain-core>=0.3.0",
+    "openpyxl>=3.1.2",
+    "python-pptx>=1.0.2",
+    "pypdf>=5.1.0",
+    "reportlab>=4.2.5",
+    "streamlit>=1.41.0",
+    "fastapi>=0.115.0",
+    "uvicorn>=0.32.0",
+    "pytest>=8.3.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
