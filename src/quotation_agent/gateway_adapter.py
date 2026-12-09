@@ -11,6 +11,11 @@ import time
 from typing import Any, Optional
 import urllib.request
 
+import boto3
+from botocore.auth import SigV4Auth
+from botocore.awsrequest import AWSRequest
+from botocore.exceptions import NoCredentialsError
+
 from quotation_agent.config import Settings, get_settings
 from quotation_agent.models import CanonicalRFQ, QuotationResult
 from quotation_agent.pricing_engine import price_canonical_rfq
@@ -27,23 +32,39 @@ class GatewayToolAdapter:
     ) -> tuple[QuotationResult, dict[str, Any]]:
         start = time.perf_counter()
 
-        if self.settings.execution_mode == "agentcore" and self.settings.agentcore_gateway_url:
+        if self.settings.execution_mode == "agentcore":
+            if not self.settings.agentcore_gateway_url:
+                raise ValueError("AGENTCORE_GATEWAY_URL is required in agentcore mode")
+            target = self.settings.agentcore_gateway_target
             payload = {
                 "jsonrpc": "2.0",
                 "id": "price-rfq-1",
                 "method": "tools/call",
                 "params": {
-                    "name": "price_canonical_rfq",
+                    "name": f"{target}___price_canonical_rfq" if target else "price_canonical_rfq",
                     "arguments": {
                         "rfq": rfq.model_dump(mode="json"),
                         "quote_date": quote_date,
                     },
                 },
             }
+            data = json.dumps(payload).encode("utf-8")
+            headers = {
+                "Content-Type": "application/json",
+                "Accept": "application/json, text/event-stream",
+                "MCP-Protocol-Version": "2025-06-18",
+            }
+            if target:
+                credentials = boto3.Session().get_credentials()
+                if credentials is None:
+                    raise NoCredentialsError()
+                signed = AWSRequest(method="POST", url=self.settings.agentcore_gateway_url, data=data, headers=headers)
+                SigV4Auth(credentials.get_frozen_credentials(), "bedrock-agentcore", self.settings.aws_region).add_auth(signed)
+                headers = dict(signed.headers)
             req = urllib.request.Request(
                 self.settings.agentcore_gateway_url,
-                data=json.dumps(payload).encode("utf-8"),
-                headers={"Content-Type": "application/json"},
+                data=data,
+                headers=headers,
                 method="POST",
             )
             with urllib.request.urlopen(req, timeout=30) as resp:

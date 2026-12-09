@@ -1,0 +1,152 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Singapore quotation workflow, deterministic MCP target, IAM Gateway and reference-only Memory.
+Parameters:
+  RuntimeImage: {Type: String}
+  GatewayImage: {Type: String}
+  RepositoryArn: {Type: String}
+  DataBucket: {Type: String}
+  ReferenceKeyArn: {Type: String}
+  ModelId: {Type: String, Default: 'apac.amazon.nova-lite-v1:0'}
+Resources:
+  Memory:
+    Type: AWS::BedrockAgentCore::Memory
+    Properties: {Name: QuotationMemory, EventExpiryDuration: 30}
+
+  ContainerPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: ecr:GetAuthorizationToken
+            Resource: '*'
+          - Effect: Allow
+            Action: [ecr:BatchGetImage, ecr:GetDownloadUrlForLayer]
+            Resource: !Ref RepositoryArn
+          - Effect: Allow
+            Action: [logs:CreateLogGroup, logs:DescribeLogStreams, logs:CreateLogStream, logs:PutLogEvents, logs:PutResourcePolicy]
+            Resource: !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/bedrock-agentcore/runtimes/Quotation*'
+          - Effect: Allow
+            Action: logs:DescribeLogGroups
+            Resource: !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:*'
+  ToolRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: bedrock-agentcore.amazonaws.com}
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals: {'aws:SourceAccount': !Ref 'AWS::AccountId'}
+              ArnLike: {'aws:SourceArn': !Sub 'arn:${AWS::Partition}:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:runtime/*'}
+      ManagedPolicyArns: [!Ref ContainerPolicy]
+  Tools:
+    Type: AWS::BedrockAgentCore::Runtime
+    Properties:
+      AgentRuntimeName: QuotationTools
+      AgentRuntimeArtifact: {ContainerConfiguration: {ContainerUri: !Ref GatewayImage}}
+      NetworkConfiguration: {NetworkMode: PUBLIC}
+      RoleArn: !GetAtt ToolRole.Arn
+      ProtocolConfiguration: MCP
+  GatewayRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: bedrock-agentcore.amazonaws.com}
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals: {'aws:SourceAccount': !Ref 'AWS::AccountId'}
+              ArnLike: {'aws:SourceArn': !Sub 'arn:${AWS::Partition}:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:gateway/*'}
+      Policies:
+        - PolicyName: InvokePricingTools
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: bedrock-agentcore:InvokeAgentRuntime
+                Resource: [!Ref Tools, !Sub '${Tools}/runtime-endpoint/DEFAULT']
+  Gateway:
+    Type: AWS::BedrockAgentCore::Gateway
+    Properties:
+      Name: quotation-gateway
+      RoleArn: !GetAtt GatewayRole.Arn
+      AuthorizerType: AWS_IAM
+      ProtocolType: MCP
+      ProtocolConfiguration:
+        Mcp: {SupportedVersions: ['2025-06-18']}
+  Target:
+    Type: AWS::BedrockAgentCore::GatewayTarget
+    Properties:
+      Name: pricing
+      GatewayIdentifier: !Ref Gateway
+      TargetConfiguration:
+        Mcp:
+          McpServer:
+            Endpoint: !Sub 'https://bedrock-agentcore.${AWS::Region}.${AWS::URLSuffix}/runtimes/arn%3A${AWS::Partition}%3Abedrock-agentcore%3A${AWS::Region}%3A${AWS::AccountId}%3Aruntime%2F${Tools.AgentRuntimeId}/invocations?qualifier=DEFAULT'
+      CredentialProviderConfigurations:
+        - CredentialProviderType: GATEWAY_IAM_ROLE
+          CredentialProvider:
+            IamCredentialProvider: {Service: bedrock-agentcore, Region: !Ref 'AWS::Region'}
+  WorkflowRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: bedrock-agentcore.amazonaws.com}
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals: {'aws:SourceAccount': !Ref 'AWS::AccountId'}
+              ArnLike: {'aws:SourceArn': !Sub 'arn:${AWS::Partition}:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:runtime/*'}
+      ManagedPolicyArns: [!Ref ContainerPolicy]
+      Policies:
+        - PolicyName: Quote
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: bedrock-agentcore:InvokeGateway
+                Resource: !GetAtt Gateway.GatewayArn
+              - Effect: Allow
+                Action: [bedrock-agentcore:ListEvents, bedrock-agentcore:CreateEvent]
+                Resource: !Ref Memory
+              - Effect: Allow
+                Action: [s3:GetObject, s3:PutObject]
+                Resource: !Sub 'arn:${AWS::Partition}:s3:::${DataBucket}/quotes/*'
+              - Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource: !Ref ReferenceKeyArn
+              - Effect: Allow
+                Action: bedrock:InvokeModel
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/${ModelId}'
+                  - !Sub 'arn:${AWS::Partition}:bedrock:ap-*::foundation-model/amazon.nova-lite-v1:0'
+  Workflow:
+    Type: AWS::BedrockAgentCore::Runtime
+    DependsOn: Target
+    Properties:
+      AgentRuntimeName: QuotationWorkflow
+      AgentRuntimeArtifact: {ContainerConfiguration: {ContainerUri: !Ref RuntimeImage}}
+      NetworkConfiguration: {NetworkMode: PUBLIC}
+      ProtocolConfiguration: HTTP
+      RoleArn: !GetAtt WorkflowRole.Arn
+      EnvironmentVariables:
+        EXECUTION_MODE: agentcore
+        DATA_RESIDENCY_REGION: ap-southeast-5
+        QUOTATION_DATA_BUCKET: !Ref DataBucket
+        MEMORY_REFERENCE_SECRET_ARN: !Ref ReferenceKeyArn
+        BEDROCK_MODEL_ID: !Ref ModelId
+        AGENTCORE_MEMORY_ID: !GetAtt Memory.MemoryId
+        AGENTCORE_GATEWAY_URL: !GetAtt Gateway.GatewayUrl
+        AGENTCORE_GATEWAY_TARGET: pricing
+Outputs:
+  WorkflowArn: {Value: !Ref Workflow}
+  GatewayUrl: {Value: !GetAtt Gateway.GatewayUrl}
+  MemoryId: {Value: !GetAtt Memory.MemoryId}

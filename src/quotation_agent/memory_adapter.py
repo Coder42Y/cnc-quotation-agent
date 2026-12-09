@@ -2,19 +2,24 @@
 
 Persists customer preferences (delivery location, prior quotes, approval history)
 in `.data/memory_store.json` in `local` mode or Amazon Bedrock AgentCore Memory
-when `EXECUTION_MODE=agentcore` and `AGENTCORE_MEMORY_ID` is configured.
+with opaque references to region-local S3 records in agentcore mode.
 """
 
 from __future__ import annotations
 
+import hmac
 import json
+import os
 import re
 import time
 from datetime import datetime, timezone
+from functools import cached_property
 from pathlib import Path
 from typing import Any, Optional
+from uuid import uuid4
 
 import boto3
+from boto3.resources.base import ServiceResource
 
 from quotation_agent.config import Settings, get_settings
 from quotation_agent.models import CanonicalRFQ, QuotationResult
@@ -30,10 +35,28 @@ class MemoryAdapter:
         self._local_path = Path(self.settings.local_memory_path)
 
     def _use_agentcore(self) -> bool:
-        return (
-            self.settings.execution_mode == "agentcore"
-            and bool(self.settings.agentcore_memory_id)
-        )
+        if self.settings.execution_mode == "agentcore" and not self.settings.agentcore_memory_id:
+            raise ValueError("AGENTCORE_MEMORY_ID is required in agentcore mode")
+        return self.settings.execution_mode == "agentcore"
+
+    @cached_property
+    def _reference_key(self) -> bytes:
+        secrets = boto3.client("secretsmanager", region_name=self.settings.data_residency_region)
+        secret = secrets.get_secret_value(SecretId=os.environ["MEMORY_REFERENCE_SECRET_ARN"])
+        return secret["SecretString"].encode()
+
+    def _memory_ids(self, customer: str, rfq: str) -> dict[str, str]:
+        # Names and commercial RFQ IDs must never become Singapore Memory keys.
+        def reference(*parts: str) -> str:
+            value = json.dumps(parts, ensure_ascii=False).encode()
+            return hmac.digest(self._reference_key, value, "sha256").hex()
+
+        customer = customer.strip().casefold()
+        return {"actorId": reference(customer), "sessionId": reference(customer, rfq)}
+
+    @cached_property
+    def _records(self) -> ServiceResource:
+        return boto3.resource("s3", region_name=self.settings.data_residency_region).Bucket(os.environ["QUOTATION_DATA_BUCKET"])
 
     def _read_local_db(self) -> dict[str, Any]:
         if not self._local_path.exists():
@@ -54,8 +77,8 @@ class MemoryAdapter:
             client = boto3.client("bedrock-agentcore", region_name=self.settings.aws_region)
             resp = client.list_events(
                 memoryId=self.settings.agentcore_memory_id,
-                actorId=actor_id,
-                sessionId=_slugify(rfq_id),
+                **self._memory_ids(customer_name, rfq_id),
+                includePayloads=True,
                 maxResults=10,
             )
             events = resp.get("events", [])
@@ -63,7 +86,10 @@ class MemoryAdapter:
                 "actor_id": actor_id,
                 "prior_events_count": len(events),
                 "is_returning_customer": len(events) > 0,
-                "history": events[:5],
+                "history": [
+                    json.loads(self._records.Object(event["payload"][0]["blob"]["record"]).get()["Body"].read())
+                    for event in events[:5]
+                ],
             }
             backend = f"agentcore-memory ({self.settings.agentcore_memory_id})"
         else:
@@ -106,19 +132,13 @@ class MemoryAdapter:
 
         if self._use_agentcore():
             client = boto3.client("bedrock-agentcore", region_name=self.settings.aws_region)
+            key = f"quotes/{uuid4()}.json"
+            self._records.put_object(Key=key, Body=json.dumps(summary_payload).encode(), ContentType="application/json")
             client.create_event(
                 memoryId=self.settings.agentcore_memory_id,
-                actorId=actor_id,
-                sessionId=_slugify(rfq.rfq_id),
+                **self._memory_ids(rfq.customer_name, rfq.rfq_id),
                 eventTimestamp=datetime.now(timezone.utc),
-                payload=[
-                    {
-                        "conversational": {
-                            "content": {"text": json.dumps(summary_payload)},
-                            "role": "ASSISTANT",
-                        }
-                    }
-                ],
+                payload=[{"blob": {"record": key}}],
             )
             backend = f"agentcore-memory ({self.settings.agentcore_memory_id})"
         else:

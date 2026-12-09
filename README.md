@@ -1,115 +1,93 @@
-<h1 align="center">CNC Quotation Agent</h1>
+<div align="center">
 
-<p align="center"><strong>Axrail AI Engineer take-home submission</strong></p>
-<p align="center">Turn a buyer’s email, parts list, and drawing into a quotation PDF, a reply draft, and an internal review list. Every quoted line shows how its price was calculated.</p>
+# CNC AI Quotation Agent
 
-<p align="center">
-  <a href="pyproject.toml"><img src="https://img.shields.io/badge/Python-3.11%2B-3776AB" alt="Python 3.11 or newer"></a>
-  <a href="src/quotation_agent/graph.py"><img src="https://img.shields.io/badge/Workflow-LangGraph-245C57" alt="LangGraph workflow"></a>
-  <a href="#agentcore-capabilities"><img src="https://img.shields.io/badge/AWS-Bedrock%20AgentCore-895520" alt="Amazon Bedrock AgentCore"></a>
-  <a href="tests/"><img src="https://img.shields.io/badge/pytest-10%20passed-267044" alt="10 local pytest tests passed"></a>
-</p>
+**Deterministic multi-format CNC quoting on Amazon Bedrock AgentCore & LangGraph**
 
-<p align="center"><a href="#quickstart">Quickstart</a> · <a href="#sample-quotation">Sample quotation</a> · <a href="#architecture">Architecture</a> · <a href="docs/SPEC.md">Technical specification</a></p>
+[![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white)](pyproject.toml)
+[![LangGraph](https://img.shields.io/badge/Orchestration-LangGraph-1C3C3C?style=flat-square)](src/quotation_agent/graph.py)
+[![Amazon Bedrock AgentCore](https://img.shields.io/badge/AWS-Bedrock%20AgentCore-FF9900?style=flat-square&logo=amazonwebservices&logoColor=white)](#amazon-bedrock-agentcore-architecture)
+[![Pricing Engine](https://img.shields.io/badge/Pricing-100%25%20Deterministic-0D9488?style=flat-square)](src/quotation_agent/pricing_engine.py)
+[![Tests](https://img.shields.io/badge/pytest-23%20passed-16A34A?style=flat-square)](tests/)
 
-## Quickstart
+*Ingest mixed-format RFQs (Email, Excel, PowerPoint, PDF) → normalize into one canonical schema → price with deterministic tools (zero LLM math) → flag conflicts & route approvals → generate Quotation PDF, buyer reply draft, and auditable review list.*
 
-From the repository root, use Python 3.11 or newer. The local workflow runs offline after installation and requires no AWS credentials.
+[Quickstart](#-quickstart) · [Architecture](#-amazon-bedrock-agentcore-architecture) · [Sample Output](#-sample-quotation-output) · [Pricing & Rules](#-deterministic-pricing--exception-rules) · [Region & Cost](#-production-region--cost-per-quote) · [Full Spec](docs/SPEC.md)
 
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -e .
-export EXECUTION_MODE=local
-```
+</div>
 
-### Generate the sample quote
+---
 
-Run all four inputs together to see how the agent handles a drawing that contradicts the buyer’s order quantity.
+## Why This Architecture?
 
-```bash
-python -m quotation_agent.cli \
-  sample_inputs/rfq_email.txt \
-  sample_inputs/part_list.xlsx \
-  sample_inputs/part_spec.pptx \
-  sample_inputs/drawing_CVR-310_RevB.pdf \
-  --quote-date 2026-11-02 --out-dir outputs/full_package
-```
+Precision CNC shops receive the same RFQ split across emails, Excel sheets, PowerPoint spec decks, and PDF drawings—often with conflicting quantities or non-standard tolerances. Letting an LLM calculate prices directly causes hallucinated margins and inconsistent quotes across formats.
 
-```text
-Quote No:        QT-2026-118
-Approval Status: PENDING_SALES_MANAGER
-Grand Total:     MYR 74,684.00 (3 quoted, 2 on hold)
-Review Flags:    6
-```
+This agent separates **reasoning** from **arithmetic**:
+- **Multi-format idempotency**: Excel, PowerPoint, and PDF tables are parsed deterministically (0 tokens); unstructured email text is extracted into the exact same `CanonicalRFQ` schema. The same RFQ yields the exact same MYR quote regardless of input format.
+- **Zero-hallucination pricing**: Every material rate, machine hourly rate, setup amortization, 25% gross margin markup, and volume discount tier executes in unit-tested Python tools behind **AgentCore Gateway**.
+- **Human-in-the-loop governance**: Missing quantities, out-of-spec materials/tolerances, cross-file conflicts, non-standard discounts, and high-value quotes are automatically flagged with an assigned owner and rule trace.
+- **Dual-mode execution**: Runs offline locally (`EXECUTION_MODE=local`) for development and switches to live AWS (`EXECUTION_MODE=agentcore`) via environment variables with zero code changes.
 
-Open `outputs/full_package/QT-2026-118.pdf` for the buyer’s quotation. The same directory contains `QT-2026-118_reply_email.txt` and `QT-2026-118_review.json`, including rule traces and review owners.
+---
 
-### Streamlit UI
+## Amazon Bedrock AgentCore Architecture
 
-```bash
-streamlit run app.py
-```
+<div align="center">
+  <img src="docs/assets/architecture.png" alt="CNC AI Quotation Agent Architecture on Amazon Bedrock AgentCore" width="100%" />
+</div>
 
-Choose **Full Package** in **Live Quote Runner** to inspect the lines and download the PDF. The other tabs compare email-only pricing with Excel + PowerPoint and show token usage, estimated cost, and workflow timings.
+### AgentCore 7-Capability Mapping
 
-### AgentCore Runtime HTTP entry point
+| Capability | Used? | Role & Engineering Rationale |
+|---|:---:|---|
+| **Runtime** | **Yes** | Hosts the 4-node LangGraph workflow behind standard FastAPI `GET /ping` and `POST /invocations` endpoints with container isolation (`Dockerfile`). |
+| **Gateway** | **Yes** | Exposes deterministic pricing, margin simulation, and approval tools (`price_canonical_rfq`, `simulate_discount_margin_impact`) over JSON-RPC / MCP so the LLM never performs arithmetic. |
+| **Memory** | **Yes** | Persists short-term RFQ session state (follow-up attachments/clarifications) and long-term customer context (delivery plant, quote history). Falls back to `.data/memory_store.json` locally. |
+| **Observability** | **Yes** | Captures per-node latency, Gateway transport telemetry, Memory operations, Bedrock token usage, and estimated USD/MYR cost per quote. |
+| **Identity** | **Prod Roadmap** | Not required for a single-tenant local/sandbox demo; in production, maps Sales Rep and Sales Manager roles for approval gating. |
+| **Code Interpreter** | **No** | Pricing formulas are fixed, auditable, and unit-tested; deterministic Gateway tools are faster, cheaper, and safer than dynamic sandbox code execution. |
+| **Browser** | **No** | All RFQ inputs arrive as email text or document attachments with no web scraping or portal automation needed. |
 
-Start the FastAPI server locally from the repository root.
+---
 
-```bash
-uvicorn quotation_agent.runtime_app:app --host 127.0.0.1 --port 8080
-```
+## Sample Quotation Output
 
-In a second terminal, check health and submit an RFQ. File paths resolve on the server. Set `include_pdf_base64` to `true` to include the PDF alongside the canonical RFQ and quotation result.
+Running the fictional sample package (`RFQ-2026-118`, 4 files) produces an auditable PDF, buyer reply draft, and internal review list. Both **Email-only** and **Excel + PowerPoint** runs produce the exact same line totals (`MYR 74,684.00`).
 
-```bash
-curl -sS http://127.0.0.1:8080/ping
-curl -sS http://127.0.0.1:8080/invocations \
-  -H 'Content-Type: application/json' \
-  -d '{"file_paths":["sample_inputs/rfq_email.txt"],"quote_date":"2026-11-02"}'
-```
+<table>
+  <tr>
+    <td width="52%" valign="top">
+      <a href="docs/assets/quotation_preview.png">
+        <img src="docs/assets/quotation_preview.png" alt="Generated Quotation PDF Preview (QT-2026-118)" width="100%" />
+      </a>
+      <p align="center"><sub>Actual ReportLab PDF output rendered from <code>QT-2026-118.pdf</code></sub></p>
+    </td>
+    <td width="48%" valign="top">
 
-### Run the tests
+**Quoted Summary (`QT-2026-118`)**
 
-```bash
-python -m pytest -q
-```
+| Part | Qty | Cost | Disc. | Unit (MYR) | Total (MYR) |
+|---|---:|---:|---:|---:|---:|
+| `BRK-100` | 500 | 21.20 | 5% | 26.86 | 13,430.00 |
+| `SHF-220` | 200 | 40.89 | 0% | 54.52 | 10,904.00 |
+| `CVR-310`* | 1,000 | 41.05 | 8% | 50.35 | 50,350.00 |
+| **Grand Total** | | | | | **74,684.00** |
 
-The 10 tests cover pricing boundaries, holds and approvals, equivalent line prices from email and Excel + PowerPoint, the drawing conflict, and PDF generation.
+*\*`CVR-310` is marked `CONFLICT_FLAGGED` (commercial RFQ `1,000 pcs` vs drawing `800 pcs`); an `800 pcs` reference price (`MYR 52.07/unit`, `MYR 41,656.00`) is automatically added to PDF notes and the buyer draft.*
 
-## Sample quotation
+**Lines Placed `ON HOLD` (Excluded from Total)**
+- `SPC-050` (Spacer) — Quantity `TBC` (`MISSING_QTY` → Buyer)
+- `HSG-400` (Valve housing) — `Ti Gr5` + `±0.005 mm` (`OUT_OF_SPEC` → Manufacturing Engineer)
 
-In `RFQ-2026-118`, the commercial RFQ requests **1,000 pump covers** and the revision B drawing specifies **800**. The agent prices the commercial quantity provisionally. At 800 pieces, the discount falls from 8% to 5% and the setup cost is spread across fewer parts. The buyer sees the alternative in the PDF notes and email draft.
+**Approval Status**: `PENDING_SALES_MANAGER`
+- Triggered by both `15%` non-standard discount request (PDF stays at standard tiers; margin simulation attached) and `MYR 74,684.00 >= MYR 50,000.00` large-quote threshold.
 
-| Part | Quantity | Unit cost (MYR) | List / unit (MYR) | Discount | Final / unit (MYR) | Line total (MYR) |
-|---|---:|---:|---:|---:|---:|---:|
-| BRK-100 · Mounting bracket | 500 | 21.20 | 28.27 | 5% | 26.86 | 13,430.00 |
-| SHF-220 · Drive shaft | 200 | 40.89 | 54.52 | 0% | 54.52 | 10,904.00 |
-| CVR-310 · Pump cover (provisional) | 1,000 | 41.05 | 54.73 | 8% | 50.35 | 50,350.00 |
-| **Grand total** | | | | | | **74,684.00** |
-
-The spacer and valve housing remain on hold and contribute nothing to the total. At the drawing quantity, the pump cover alone would cost **MYR 52.07 per unit**, or **MYR 41,656.00** for 800.
+</td>
+  </tr>
+</table>
 
 <details>
-<summary><strong>Buyer email draft</strong> · excerpt from the local run</summary>
-
-> Subject: Quotation QT-2026-118 for RFQ-2026-118 - Example Customer Sdn Bhd
->
-> Dear Alex,
->
-> Thank you for your enquiry (RFQ-2026-118). Please find attached our quotation (QT-2026-118) for the standard-specification items, valid for 30 days from 2026-11-02.
-
-The discount and delivery passages read:
-
-> New-Customer 15% Discount Request: The attached quotation reflects our standard volume-tier pricing (5% from 500 pcs, 8% from 1,000 pcs). Your request for 15% off has been escalated to our Sales Manager for approval, and we will issue a revised quote once reviewed.
->
-> Target Delivery: 6 weeks to Shah Alam plant (subject to production slot confirmation and resolution of the items above).
-
-</details>
-
-<details>
-<summary><strong>Line 1 rule trace</strong> · BRK-100, from material rate to line total</summary>
+<summary><strong>Inspect Line 1 deterministic audit trace</strong> (<code>BRK-100</code>, exact worked example = MYR 21.20)</summary>
 
 ```text
 Material table [AL6061]: MYR 18.00/kg
@@ -127,87 +105,119 @@ Line total = 500 x MYR 26.86 = MYR 13,430.00
 
 </details>
 
-## Deterministic pricing and exception handling
+---
 
-The pricing engine owns every MYR amount. It rounds material, machining, and per-unit setup components to four decimal places, then rounds the unit cost, list price, and discounted unit price to cents. Multiplying the displayed final unit price by the quantity reproduces the quoted line total.
+## Deterministic Pricing & Exception Rules
 
-| Pricing rule | Default policy |
+| Rule | Policy Implemented in `pricing_engine.py` |
 |---|---|
-| Material | AL6061 at MYR 18.00/kg or SS304 at MYR 22.00/kg |
-| Machining | Tolerance magnitude ≥ 0.05 mm uses 3-axis at MYR 2.00/min. From 0.02 mm up to 0.05 mm (exclusive), use 5-axis at MYR 3.50/min. Tighter tolerances require review. |
-| Finish and setup | Anodise or clear anodise costs MYR 1.50 per part. No finish costs MYR 0.00. Setup costs MYR 250.00 per line, divided by quantity. |
-| Unit cost | `mass_kg × material_rate + cycle_min × machine_rate + finish + setup_per_unit` |
-| List unit price | `round(unit_cost / (1 - 0.25), 2)` targets 25% gross margin before discounts. |
-| Volume discount | Apply per line. Below 500 pieces, 0%. From 500 to 999, 5%. From 1,000, 8%. |
+| **Material rates** | `AL6061` = `MYR 18.00/kg`, `SS304` = `MYR 22.00/kg`, others → `ON_HOLD` |
+| **Machine rates** | `±tol >= 0.05 mm` → 3-axis `MYR 2.00/min`; `0.02 <= ±tol < 0.05 mm` → 5-axis `MYR 3.50/min`; `< 0.02 mm` → `ON_HOLD` |
+| **Finish & setup** | `Anodise` / `Clear anodise` = `MYR 1.50/part`; `None` = `0.00`; Setup = `MYR 250.00 / qty` |
+| **Selling price** | `list_unit_price = round(unit_cost / (1 - 0.25), 2)` (25% target gross margin) |
+| **Volume tiers** | Per-line qty: `< 500` → `0%`, `500–999` → `5%`, `>= 1,000` → `8%` |
+| **Approvals** | Requested discount `> 8%` or `grand_total >= MYR 50,000.00` → `PENDING_SALES_MANAGER` |
 
-| Sample exception | Decision and owner | Review flag |
-|---|---|---|
-| CVR-310 quantity differs across files | **Estimator** requests confirmation. The 1,000-piece line stays in the total as `CONFLICT_FLAGGED`. | `DATA_CONFLICT` |
-| SPC-050 quantity is “to follow” | **Buyer** supplies the quantity needed to allocate setup. Line stays `ON_HOLD`. | `MISSING_QTY` |
-| HSG-400 uses Ti Gr5 at ±0.005 mm | **Manufacturing Engineer** reviews material sourcing and machining capability. Line stays `ON_HOLD`. | `OUT_OF_SPEC` |
-| Buyer requests 15% off | **Sales Manager** reviews requests above 8%. The PDF uses standard tiers. A flat 15% would lower sample gross margin from 19.9% to 11.8%. | `DISCOUNT_APPROVAL` |
-| Quoted total ≥ MYR 50,000 | **Sales Manager** must sign off. Either this threshold or a discount request above 8% sets `PENDING_SALES_MANAGER`. | `HIGH_VALUE_APPROVAL` |
-| Buyer requests six weeks to Shah Alam | **Estimator** checks shop capacity, anodising turnaround, and unresolved lines before confirming delivery. | `DELIVERY_RISK` |
+---
 
-## Architecture
+## Quickstart
 
-The CLI, Streamlit UI, and HTTP entry point call the same four-node LangGraph workflow. The normalizer merges sources by part number. Bedrock can extract email fields and polish the reply in AWS mode. Document parsing and pricing run in Python.
-
-```mermaid
-flowchart TD
-    inputs["Buyer email, Excel, PowerPoint, PDF"] --> ingest
-    subgraph workflow["LangGraph quotation workflow"]
-        direction TB
-        ingest["Ingest and normalize"] --> recall["Recall customer history"]
-        recall --> price["Price lines and evaluate approvals"]
-        price --> draft["Draft reply and persist quote"]
-    end
-    recall -.-> memory["Memory adapter"]
-    price -.-> gateway["Pricing tool (local or Gateway)"]
-    draft -.-> memory
-    ingest -.-> model["Bedrock (AWS mode)"]
-    draft -.-> model
-    draft --> outputs["Quotation PDF, buyer draft, internal review"]
+### 1. Setup (Python 3.11+)
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e .
 ```
 
-### AgentCore capabilities
+### 2. Run Automated Tests
+```bash
+pytest -v
+```
 
-| Capability | Submission status | Role |
-|---|---|---|
-| Runtime | HTTP entry point | FastAPI exposes `GET /ping` and `POST /invocations` for the workflow. |
-| Gateway | Configurable adapter | Calls `price_canonical_rfq` through MCP over HTTP when a Gateway URL is configured in AWS mode. Otherwise, the tool runs in-process. |
-| Memory | Configurable adapter | Reads and writes quote events by customer and RFQ when a Memory ID is configured in AWS mode. Local mode records customer quote history in `.data/memory_store.json`. |
-| Observability | Application traces | Review JSON and Streamlit expose node timings, tool transport, memory operations, token counts, and estimated inference cost. |
-| Identity | Planned | Role-based sign-off for sales staff and managers belongs in a production approval flow. |
-| Code Interpreter | Unused | Tested Python functions implement the pricing rules directly. |
-| Browser | Unused | The workflow reads supplied text and files. |
+### 3. Run via CLI (Multi-Format Parity & Full Package)
+```bash
+# Format A: Email only
+python -m quotation_agent.cli sample_inputs/rfq_email.txt --out-dir outputs/email_only
+
+# Format B: Excel + PowerPoint (identical line prices & grand total)
+python -m quotation_agent.cli sample_inputs/part_list.xlsx sample_inputs/part_spec.pptx --out-dir outputs/excel_pptx
+
+# Full 4-file package (triggers CVR-310 1,000 vs 800 pcs PDF conflict detection)
+python -m quotation_agent.cli \
+  sample_inputs/rfq_email.txt \
+  sample_inputs/part_list.xlsx \
+  sample_inputs/part_spec.pptx \
+  sample_inputs/drawing_CVR-310_RevB.pdf \
+  --out-dir outputs/full_package
+```
+
+### 4. Launch the 3-Tab Streamlit Demo UI
+```bash
+streamlit run app.py
+```
+- **Tab 1 — Live Quote Runner**: Run preset scenarios or upload custom files, inspect flags & rule traces, copy reply draft, download PDF.
+- **Tab 2 — Multi-Format Idempotency Check**: Side-by-side verification that Email-only and Excel + PowerPoint produce identical pricing.
+- **Tab 3 — Observability & Cost Trace**: Node timings, Gateway transport, Memory context, token usage, and estimated USD/MYR cost.
+
+### 5. Run AgentCore Runtime & Gateway Servers Locally
+```bash
+# AgentCore Runtime HTTP server (/ping, /invocations)
+uvicorn quotation_agent.runtime_app:app --host 0.0.0.0 --port 8080
+
+# Optional standalone AgentCore Gateway JSON-RPC / MCP tool server
+uvicorn quotation_agent.gateway_server:app --host 0.0.0.0 --port 8081
+
+# Pre-flight check for AWS Bedrock AgentCore deployment
+python scripts/deploy_agentcore.py --dry-run
+```
+
+---
 
 ## Production Region & Cost-per-Quote
 
-| Concern | Design and implementation |
+| Dimension | Production Design |
 |---|---|
-| Data at rest | The production design places RFQs, PDFs, and audit logs in **Malaysia (`ap-southeast-5`)**. The app records `DATA_RESIDENCY_REGION` as metadata. Deployment must configure storage and log destinations to enforce residency. |
-| Inference and memory | **Singapore (`ap-southeast-1`)** is the default `AWS_REGION` for Bedrock inference. The AgentCore Memory client also uses this region when enabled, so its persisted quote events need a separate residency decision. |
-| Model usage | Local mode uses zero model tokens. In AWS mode, the default model is `amazon.nova-lite-v1:0`. Only email extraction and reply polishing consume model tokens. |
-| Cost per quote | Using the code’s fixed assumptions of USD 0.06 per million input tokens, USD 0.24 per million output tokens, and MYR 4.45 per USD, 2,000 input + 500 output tokens cost **USD 0.00024 (about MYR 0.0011)**. This example covers inference only. The review JSON reports the estimate for each run under `execution_metadata`. |
+| **Data Residency (Malaysia)** | Customer RFQs, generated Quotation PDFs, commercial quote summaries, and audit logs live in **`ap-southeast-5` (Malaysia / Kuala Lumpur)** via `scripts/agentcore-data.yaml` (S3). AgentCore Memory in Singapore stores only non-commercial reference pointers. |
+| **Bedrock / AgentCore Inference** | Route stateless inference to **`ap-southeast-1` (Singapore)** where model/AgentCore regional availability requires it (AWS does not retain inference payloads for model training). |
+| **Cost Control** | Excel/PPTX/PDF parsing and all pricing math use **0 LLM tokens**. Only unstructured email extraction and optional reply polishing invoke **`amazon.nova-lite-v1:0`** (`$0.06/1M` input, `$0.24/1M` output) → ~2,000 input + 500 output tokens ≈ **`$0.00024 USD` (~`MYR 0.0011`) per quote**. |
 
-For AWS mode, export `EXECUTION_MODE=agentcore` and configure AWS credentials with access to the selected model. Set `AGENTCORE_GATEWAY_URL` and `AGENTCORE_MEMORY_ID` to use provisioned services. The application reads process environment variables. [Configuration reference](.env.example)
+---
 
-## Repository structure
+## Repository Structure
 
-| Path | Purpose |
-|---|---|
-| [app.py](app.py) | Streamlit quote runner, format comparison, and execution trace |
-| [src/quotation_agent/](src/quotation_agent/) | Workflow, CLI, Runtime HTTP entry point, and PDF generation |
-| [normalizer.py](src/quotation_agent/normalizer.py) · [models.py](src/quotation_agent/models.py) | Format parsers, source reconciliation, and canonical schemas |
-| [pricing_engine.py](src/quotation_agent/pricing_engine.py) | Rate tables, rounding, volume discounts, and approval rules |
-| [gateway_adapter.py](src/quotation_agent/gateway_adapter.py) · [memory_adapter.py](src/quotation_agent/memory_adapter.py) · [llm_client.py](src/quotation_agent/llm_client.py) | Local and AWS integrations |
-| [sample_inputs/](sample_inputs/) · [tests/](tests/) | Reconstructed RFQ package and regression tests |
-| [docs/SPEC.md](docs/SPEC.md) · [pyproject.toml](pyproject.toml) | Submission specification, Python requirements, and dependencies |
+```text
+cnc-quotation-agent/
+├── app.py                              # Streamlit 3-tab demo UI
+├── Dockerfile                          # Production container for AgentCore Runtime (:8080)
+├── docs/
+│   ├── SPEC.md                         # Confirmed technical & commercial specification
+│   └── assets/                         # Architecture diagram & real rendered PDF preview
+├── sample_inputs/                      # Reconstructed fictional RFQ files (.txt, .xlsx, .pptx, .pdf)
+├── scripts/
+│   ├── generate_sample_inputs.py       # Reproducible sample file generator
+│   ├── deploy_agentcore.py             # AWS pre-flight checker (--check / --dry-run)
+│   ├── agentcore.yaml                  # CloudFormation: AgentCore Runtime, Gateway & Memory (ap-southeast-1)
+│   └── agentcore-data.yaml             # CloudFormation: Malaysia S3 data-residency bucket (ap-southeast-5)
+├── src/quotation_agent/
+│   ├── models.py                       # Canonical Pydantic schemas (CanonicalRFQ, QuotationResult)
+│   ├── config.py                       # Dual-mode settings (local | agentcore)
+│   ├── normalizer.py                   # Multi-format parsers + cross-file conflict detector
+│   ├── pricing_engine.py               # Deterministic pricing, discount, margin sim & approvals
+│   ├── gateway_adapter.py              # Local in-process & remote MCP Gateway client
+│   ├── gateway_server.py               # Standalone JSON-RPC / MCP Gateway tool server
+│   ├── memory_adapter.py               # Local JSON & AgentCore Memory client
+│   ├── llm_client.py                   # Amazon Bedrock Converse (Nova Lite) + local fallback
+│   ├── graph.py                        # 4-node LangGraph workflow + observability telemetry
+│   ├── pdf_generator.py                # ReportLab Quotation PDF builder
+│   ├── runtime_app.py                  # FastAPI AgentCore Runtime entrypoint (/ping, /invocations)
+│   └── cli.py                          # Command-line runner
+└── tests/                              # Unit, normalizer, E2E idempotency & Runtime/Gateway tests
+```
+
+---
 
 ## Known Limits
 
-- **Input coverage.** The local email parser and document parsers expect layouts like the supplied samples. Scanned drawings need OCR before text extraction.
-- **Format parity.** Email-only and Excel + PowerPoint produce identical sample line prices and holds. Delivery and discount requests depend on which inputs contain those details.
-- **Approval and dispatch.** The workflow records the approval state and prepares a draft. Manager authentication, approval callbacks, and email delivery require external integration.
-- **AWS deployment.** The repository supplies application entry points and clients. Managed Runtime hosting, a compatible Gateway target and authentication, Memory, and regional storage require deployment configuration.
+- **Scanned image PDFs**: Image-only drawings without an embedded text layer require an OCR step (e.g., Amazon Textract or Bedrock multimodal vision) prior to field extraction.
+- **Partial-source metadata**: Email-only vs Excel + PowerPoint produce 100% identical part pricing and hold decisions; commercial terms mentioned only in email prose (delivery weeks, 15% discount request) require the email or structured metadata header.
+- **External approval callbacks**: The workflow flags `PENDING_SALES_MANAGER` and embeds a margin simulation; production sign-off integrates AgentCore Identity + Slack/email approval webhooks.

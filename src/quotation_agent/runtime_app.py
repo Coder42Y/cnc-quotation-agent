@@ -27,7 +27,7 @@ class InvocationRequest(BaseModel):
 def ping() -> dict[str, str]:
     cfg = get_settings()
     return {
-        "status": "healthy",
+        "status": "Healthy",
         "execution_mode": cfg.execution_mode,
         "inference_region": cfg.aws_region,
         "data_residency_region": cfg.data_residency_region,

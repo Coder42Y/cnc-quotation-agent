@@ -1,0 +1,7 @@
+**
+!Dockerfile
+!pyproject.toml
+!README.md
+!src/
+!src/quotation_agent/
+!src/quotation_agent/*.py

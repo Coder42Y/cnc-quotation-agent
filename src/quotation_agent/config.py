@@ -13,6 +13,7 @@ class Settings:
     data_residency_region: str = os.getenv("DATA_RESIDENCY_REGION", "ap-southeast-5").strip()
     bedrock_model_id: str = os.getenv("BEDROCK_MODEL_ID", "amazon.nova-lite-v1:0").strip()
 
+    agentcore_gateway_target: str = os.getenv("AGENTCORE_GATEWAY_TARGET", "").strip()
     agentcore_gateway_url: str = os.getenv("AGENTCORE_GATEWAY_URL", "").strip()
     agentcore_memory_id: str = os.getenv("AGENTCORE_MEMORY_ID", "").strip()
     agentcore_runtime_arn: str = os.getenv("AGENTCORE_RUNTIME_ARN", "").strip()
@@ -30,6 +31,7 @@ def get_settings() -> Settings:
         aws_region=os.getenv("AWS_REGION", "ap-southeast-1").strip(),
         data_residency_region=os.getenv("DATA_RESIDENCY_REGION", "ap-southeast-5").strip(),
         bedrock_model_id=os.getenv("BEDROCK_MODEL_ID", "amazon.nova-lite-v1:0").strip(),
+        agentcore_gateway_target=os.getenv("AGENTCORE_GATEWAY_TARGET", "").strip(),
         agentcore_gateway_url=os.getenv("AGENTCORE_GATEWAY_URL", "").strip(),
         agentcore_memory_id=os.getenv("AGENTCORE_MEMORY_ID", "").strip(),
         agentcore_runtime_arn=os.getenv("AGENTCORE_RUNTIME_ARN", "").strip(),

@@ -76,7 +76,7 @@ def parse_qty(raw: Any) -> tuple[Optional[int], str]:
     if isinstance(raw, (int, float)) and not isinstance(raw, bool):
         return int(raw), str(int(raw))
     text = str(raw).strip()
-    m = re.search(r"(\d[\d,]*)", text)
+    m = re.search(r"(-?\d[\d,]*)", text)
     if m and not re.search(r"\b(tbc|follow|tbd)\b", text, re.IGNORECASE):
         return int(m.group(1).replace(",", "")), text
     return None, text or "TBC"

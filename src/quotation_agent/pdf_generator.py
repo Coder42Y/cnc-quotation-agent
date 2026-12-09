@@ -212,7 +212,7 @@ def build_quotation_pdf_bytes(result: QuotationResult) -> bytes:
                     Paragraph(h.hold_reason or "Pending clarification", cell_style),
                 ]
             )
-        hold_tbl = Table(hold_rows, colWidths=[11 * mm, 44 * mm, 20 * mm, 18 * mm, 85 * mm])
+        hold_tbl = Table(hold_rows, colWidths=[11 * mm, 44 * mm, 19 * mm, 24 * mm, 80 * mm])
         hold_tbl.setStyle(
             TableStyle(
                 [
