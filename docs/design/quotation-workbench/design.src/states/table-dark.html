@@ -1,0 +1,78 @@
+<div class="panel">
+  <div class="panel-header">
+    <span class="panel-title">Deterministic Quotation Breakdown (MYR)</span>
+    <div style="display:flex;gap:6px;">
+      <span class="badge badge-neutral">Gateway Tool: price_canonical_rfq</span>
+      <button class="btn">Download PDF</button>
+    </div>
+  </div>
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Line</th><th>Part &amp; Spec</th><th>Material</th><th class="align-right">Qty</th>
+        <th class="align-right">Unit Cost</th><th class="align-right">Disc.</th>
+        <th class="align-right">Unit Price</th><th class="align-right">Line Total</th><th>Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr class="row-selected">
+        <td class="num">1</td>
+        <td><strong>BRK-100</strong> · Mounting bracket (Anodise)</td>
+        <td class="mono">AL6061</td>
+        <td class="align-right num">500</td>
+        <td class="align-right num">21.20</td>
+        <td class="align-right num">5%</td>
+        <td class="align-right num">26.86</td>
+        <td class="align-right num"><strong>13,430.00</strong></td>
+        <td><span class="badge badge-success">QUOTED</span></td>
+      </tr>
+      <tr>
+        <td class="num">2</td>
+        <td><strong>SHF-220</strong> · Drive shaft &Oslash;20x150</td>
+        <td class="mono">SS304</td>
+        <td class="align-right num">200</td>
+        <td class="align-right num">40.89</td>
+        <td class="align-right num">0%</td>
+        <td class="align-right num">54.52</td>
+        <td class="align-right num"><strong>10,904.00</strong></td>
+        <td><span class="badge badge-success">QUOTED</span></td>
+      </tr>
+      <tr>
+        <td class="num">3</td>
+        <td><strong>CVR-310</strong> · Pump cover (Clear anodise)</td>
+        <td class="mono">AL6061</td>
+        <td class="align-right num">1,000</td>
+        <td class="align-right num">41.05</td>
+        <td class="align-right num">8%</td>
+        <td class="align-right num">50.35</td>
+        <td class="align-right num"><strong>50,350.00</strong></td>
+        <td><span class="badge badge-warning">CONFLICT</span></td>
+      </tr>
+      <tr class="row-hold">
+        <td class="num">4</td>
+        <td><strong>SPC-050</strong> · Spacer</td>
+        <td class="mono">SS304</td>
+        <td class="align-right mono">TBC</td>
+        <td class="align-right num">—</td>
+        <td class="align-right num">—</td>
+        <td class="align-right num">—</td>
+        <td class="align-right num">—</td>
+        <td><span class="badge badge-danger">ON_HOLD</span></td>
+      </tr>
+      <tr class="row-hold">
+        <td class="num">5</td>
+        <td><strong>HSG-400</strong> · Valve housing (&plusmn;0.005 mm)</td>
+        <td class="mono">Ti Gr5</td>
+        <td class="align-right num">50</td>
+        <td class="align-right num">—</td>
+        <td class="align-right num">—</td>
+        <td class="align-right num">—</td>
+        <td class="align-right num">—</td>
+        <td><span class="badge badge-danger">ON_HOLD</span></td>
+      </tr>
+    </tbody>
+  </table>
+  <div class="trace-drawer">
+    Rule Trace [Line 1 · BRK-100]: AL6061 (MYR 18.00/kg) &times; 0.40 kg = 7.20 · CNC 3-axis (2.00/min) &times; 6 min = 12.00 · Anodise = 1.50 · Setup 250/500 = 0.50 &rarr; Cost 21.20 / 0.75 = 28.27 &rarr; 5% tier = 26.86 &times; 500 = MYR 13,430.00
+  </div>
+</div>

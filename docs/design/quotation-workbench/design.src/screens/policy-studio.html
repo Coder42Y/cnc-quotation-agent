@@ -1,0 +1,68 @@
+<div class="app-shell">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">QT</div>
+      <div>
+        <div class="brand-title">CNC Quotation Agent</div>
+        <div class="brand-sub">Bedrock AgentCore</div>
+      </div>
+    </div>
+    <div>
+      <div class="nav-group-label">Workspace</div>
+      <div class="nav-item "><span>Quotation Workbench</span><span class="mono" style="font-size:10.5px;">R1</span></div>
+<div class="nav-item active"><span>Pricing Policy & What-If</span><span class="mono" style="font-size:10.5px;">25%</span></div>
+<div class="nav-item "><span>Parity & Observability</span><span class="mono" style="font-size:10.5px;">23/23</span></div>
+    </div>
+    <div class="runtime-card">
+      <div style="font-weight:600;margin-bottom:4px;">Runtime Status</div>
+      <div class="runtime-row"><span>Mode</span><span class="mono">pi</span></div>
+      <div class="runtime-row"><span>Inference</span><span class="mono">ap-southeast-1</span></div>
+      <div class="runtime-row"><span>Residency</span><span class="mono">ap-southeast-5</span></div>
+      <div class="runtime-row"><span>Gateway</span><span class="mono">MCP / Local</span></div>
+    </div>
+  </aside>
+  <div class="main-col">
+    <header class="topbar">
+      <div class="topbar-left">
+        <span class="topbar-title">Pricing Policy & What-If Studio</span>
+        <span class="badge badge-neutral mono">RFQ-2026-118</span>
+      </div>
+      <div class="topbar-actions">
+        <span class="badge badge-success">0-Hallucination Math</span>
+        <button class="btn">Export Review JSON</button>
+        <button class="btn btn-primary">Download PDF</button>
+      </div>
+    </header>
+    
+    <main class="workspace-pane" style="max-width:980px;">
+      
+<div class="panel">
+  <div class="panel-header">
+    <span class="panel-title">Pricing Policy &amp; What-If Parameters (100% Deterministic)</span>
+    <div style="display:flex;gap:8px;">
+      <button class="btn">Reset Defaults</button>
+      <button class="btn btn-primary">Recalculate What-If</button>
+    </div>
+  </div>
+  <div class="panel-body">
+    <div class="policy-grid">
+      <div class="field-box"><span class="field-label">AL6061 Rate (MYR/kg)</span><input class="field-input" value="18.00" readonly /></div>
+      <div class="field-box"><span class="field-label">SS304 Rate (MYR/kg)</span><input class="field-input" value="22.00" readonly /></div>
+      <div class="field-box"><span class="field-label">Target Gross Margin (%)</span><input class="field-input" value="25.0" readonly /></div>
+      <div class="field-box"><span class="field-label">CNC 3-Axis (MYR/min)</span><input class="field-input" value="2.00" readonly /></div>
+      <div class="field-box"><span class="field-label">CNC 5-Axis (MYR/min)</span><input class="field-input" value="3.50" readonly /></div>
+      <div class="field-box"><span class="field-label">Large Quote Threshold (MYR)</span><input class="field-input" value="50,000.00" readonly /></div>
+    </div>
+  </div>
+</div>
+
+      <div class="kpi-strip">
+        <div class="kpi-cell"><div class="kpi-label">Baseline Total (25% GM)</div><div class="kpi-value num">MYR 74,684.00</div></div>
+        <div class="kpi-cell"><div class="kpi-label">What-If Total (22% GM)</div><div class="kpi-value num">MYR 71,812.00</div></div>
+        <div class="kpi-cell"><div class="kpi-label">Revenue Delta</div><div class="kpi-value num" style="color:var(--warning);">-MYR 2,872.00</div></div>
+        <div class="kpi-cell"><div class="kpi-label">Approval Gate</div><div style="margin-top:4px;"><span class="badge badge-warning">PENDING_SALES_MANAGER</span></div></div>
+      </div>
+    </main>
+    
+  </div>
+</div>

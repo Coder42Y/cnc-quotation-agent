@@ -1,0 +1,222 @@
+<div class="app-shell">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">QT</div>
+      <div>
+        <div class="brand-title">CNC Quotation Agent</div>
+        <div class="brand-sub">Bedrock AgentCore</div>
+      </div>
+    </div>
+    <div>
+      <div class="nav-group-label">Workspace</div>
+      <div class="nav-item active"><span>Quotation Workbench</span><span class="mono" style="font-size:10.5px;">R1</span></div>
+<div class="nav-item "><span>Pricing Policy & What-If</span><span class="mono" style="font-size:10.5px;">25%</span></div>
+<div class="nav-item "><span>Parity & Observability</span><span class="mono" style="font-size:10.5px;">23/23</span></div>
+    </div>
+    <div class="runtime-card">
+      <div style="font-weight:600;margin-bottom:4px;">Runtime Status</div>
+      <div class="runtime-row"><span>Mode</span><span class="mono">pi</span></div>
+      <div class="runtime-row"><span>Inference</span><span class="mono">ap-southeast-1</span></div>
+      <div class="runtime-row"><span>Residency</span><span class="mono">ap-southeast-5</span></div>
+      <div class="runtime-row"><span>Gateway</span><span class="mono">MCP / Local</span></div>
+    </div>
+  </aside>
+  <div class="main-col">
+    <header class="topbar">
+      <div class="topbar-left">
+        <span class="topbar-title">Quotation Workbench</span>
+        <span class="badge badge-neutral mono">RFQ-2026-118</span>
+      </div>
+      <div class="topbar-actions">
+        <span class="badge badge-success">0-Hallucination Math</span>
+        <button class="btn">Export Review JSON</button>
+        <button class="btn btn-primary">Download PDF</button>
+      </div>
+    </header>
+    
+    <div class="workbench-grid">
+      <main class="workspace-pane">
+        
+<div class="panel">
+  <div class="panel-header">
+    <span class="panel-title">RFQ Intake · Multi-Format Dropzone</span>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <button class="btn">Load Sample RFQ ▾</button>
+      <button class="btn btn-primary">Run Quotation Agent</button>
+    </div>
+  </div>
+  <div class="panel-body">
+    <div class="intake-grid">
+      <textarea class="intake-textarea">Subject: RFQ-2026-118 - CNC parts, delivery in 6 weeks to Shah Alam plant. Please quote 5 parts (Excel + PPTX + Rev B drawing attached). Can you offer 15% off as a new customer?</textarea>
+      <div class="dropzone">
+        <div class="file-chips">
+          <span class="file-chip">rfq_email.txt</span>
+          <span class="file-chip">part_list.xlsx</span>
+          <span class="file-chip">part_spec.pptx</span>
+          <span class="file-chip">drawing_CVR-310_RevB.pdf</span>
+        </div>
+        <div style="font-size:11px;color:var(--ink-muted);">Drop .txt, .xlsx, .pptx, or .pdf · Structured tables parsed at 0 tokens</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+        
+<div class="kpi-strip">
+  <div class="kpi-cell">
+    <div class="kpi-label">Quotation Ref</div>
+    <div class="kpi-value mono">QT-2026-118</div>
+    <div class="kpi-sub">Revision R1 · Valid 30 days</div>
+  </div>
+  <div class="kpi-cell">
+    <div class="kpi-label">Quoted Grand Total</div>
+    <div class="kpi-value num">MYR 74,684.00</div>
+    <div class="kpi-sub">Excl. 2 held lines · 25% target GM</div>
+  </div>
+  <div class="kpi-cell">
+    <div class="kpi-label">Line Coverage</div>
+    <div class="kpi-value num">3 Quoted / 2 Hold</div>
+    <div class="kpi-sub">1 cross-file conflict flagged</div>
+  </div>
+  <div class="kpi-cell">
+    <div class="kpi-label">Approval Gate</div>
+    <div style="margin-top:4px;"><span class="badge badge-warning">PENDING_SALES_MANAGER</span></div>
+    <div class="kpi-sub">15% discount &amp; &ge; MYR 50k</div>
+  </div>
+</div>
+
+        
+<div class="panel">
+  <div class="panel-header">
+    <span class="panel-title">Deterministic Quotation Breakdown (MYR)</span>
+    <div style="display:flex;gap:6px;">
+      <span class="badge badge-neutral">Gateway Tool: price_canonical_rfq</span>
+      <button class="btn">Download PDF</button>
+    </div>
+  </div>
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Line</th><th>Part &amp; Spec</th><th>Material</th><th class="align-right">Qty</th>
+        <th class="align-right">Unit Cost</th><th class="align-right">Disc.</th>
+        <th class="align-right">Unit Price</th><th class="align-right">Line Total</th><th>Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr class="row-selected">
+        <td class="num">1</td>
+        <td><strong>BRK-100</strong> · Mounting bracket (Anodise)</td>
+        <td class="mono">AL6061</td>
+        <td class="align-right num">500</td>
+        <td class="align-right num">21.20</td>
+        <td class="align-right num">5%</td>
+        <td class="align-right num">26.86</td>
+        <td class="align-right num"><strong>13,430.00</strong></td>
+        <td><span class="badge badge-success">QUOTED</span></td>
+      </tr>
+      <tr>
+        <td class="num">2</td>
+        <td><strong>SHF-220</strong> · Drive shaft &Oslash;20x150</td>
+        <td class="mono">SS304</td>
+        <td class="align-right num">200</td>
+        <td class="align-right num">40.89</td>
+        <td class="align-right num">0%</td>
+        <td class="align-right num">54.52</td>
+        <td class="align-right num"><strong>10,904.00</strong></td>
+        <td><span class="badge badge-success">QUOTED</span></td>
+      </tr>
+      <tr>
+        <td class="num">3</td>
+        <td><strong>CVR-310</strong> · Pump cover (Clear anodise)</td>
+        <td class="mono">AL6061</td>
+        <td class="align-right num">1,000</td>
+        <td class="align-right num">41.05</td>
+        <td class="align-right num">8%</td>
+        <td class="align-right num">50.35</td>
+        <td class="align-right num"><strong>50,350.00</strong></td>
+        <td><span class="badge badge-warning">CONFLICT</span></td>
+      </tr>
+      <tr class="row-hold">
+        <td class="num">4</td>
+        <td><strong>SPC-050</strong> · Spacer</td>
+        <td class="mono">SS304</td>
+        <td class="align-right mono">TBC</td>
+        <td class="align-right num">—</td>
+        <td class="align-right num">—</td>
+        <td class="align-right num">—</td>
+        <td class="align-right num">—</td>
+        <td><span class="badge badge-danger">ON_HOLD</span></td>
+      </tr>
+      <tr class="row-hold">
+        <td class="num">5</td>
+        <td><strong>HSG-400</strong> · Valve housing (&plusmn;0.005 mm)</td>
+        <td class="mono">Ti Gr5</td>
+        <td class="align-right num">50</td>
+        <td class="align-right num">—</td>
+        <td class="align-right num">—</td>
+        <td class="align-right num">—</td>
+        <td class="align-right num">—</td>
+        <td><span class="badge badge-danger">ON_HOLD</span></td>
+      </tr>
+    </tbody>
+  </table>
+  <div class="trace-drawer">
+    Rule Trace [Line 1 · BRK-100]: AL6061 (MYR 18.00/kg) &times; 0.40 kg = 7.20 · CNC 3-axis (2.00/min) &times; 6 min = 12.00 · Anodise = 1.50 · Setup 250/500 = 0.50 &rarr; Cost 21.20 / 0.75 = 28.27 &rarr; 5% tier = 26.86 &times; 500 = MYR 13,430.00
+  </div>
+</div>
+
+        <div class="flag-list">
+          
+<div class="flag-card sev-high">
+  <div class="flag-meta">
+    <span class="badge badge-danger">HIGH · DATA_CONFLICT</span>
+    <span class="badge badge-neutral">Owner: Estimator</span>
+  </div>
+  <div class="flag-title">CVR-310: Cross-file quantity conflict (1,000 vs 800 pcs)</div>
+  <div class="flag-desc">Commercial RFQ states 1,000 pcs (8% tier); Rev B drawing specifies 800 pcs (MYR 52.07/unit, MYR 41,656.00).</div>
+  <div class="flag-action">Action: Confirm authoritative quantity with buyer before PO release.</div>
+</div>
+
+          <div class="flag-card sev-high">
+            <div class="flag-meta">
+              <span class="badge badge-danger">HIGH · DISCOUNT_APPROVAL</span>
+              <span class="badge badge-neutral">Owner: Sales Manager</span>
+            </div>
+            <div class="flag-title">Non-standard 15% discount requested (cap 8%)</div>
+            <div class="flag-desc">PDF issued at standard tiers (MYR 74,684). Flat 15% compresses gross margin from 19.9% to 11.8%.</div>
+            <div class="flag-action">Action: Approve, counter-offer (e.g. 10%), or decline in chat.</div>
+          </div>
+        </div>
+      </main>
+      <aside class="chat-rail">
+        <div class="chat-header">
+          <div>
+            <div class="panel-title">Agent Follow-Up Chat</div>
+            <div style="font-size:11px;color:var(--ink-muted);">Clarifications · Overrides · Approvals</div>
+          </div>
+          <span class="badge badge-primary">Live</span>
+        </div>
+        <div class="chat-messages">
+          <div class="msg msg-agent">
+            Generated <strong>QT-2026-118</strong> (MYR 74,684.00). 2 lines are on hold (<code>SPC-050</code>, <code>HSG-400</code>), <code>CVR-310</code> has a quantity conflict, and 15% discount awaits Sales Manager sign-off.
+          </div>
+          <div class="msg msg-user">Buyer confirmed SPC-050 qty is 300 pcs and CVR-310 should proceed at 800 pcs.</div>
+          <div class="msg msg-agent">
+            Repriced via Gateway tool and saved <strong>QT-2026-118-R2</strong>.
+            <div class="delta-pill"><span>New Total</span><span><strong>MYR 68,240.00</strong></span></div>
+          </div>
+        </div>
+        <div class="chat-chips">
+          <button class="chip-btn">Buyer: SPC-050 = 300 pcs, CVR-310 = 800 pcs</button>
+          <button class="chip-btn">Manager: Approve 10% counter-offer</button>
+          <button class="chip-btn">Engineer: Quote HSG-400 @ MYR 320/unit</button>
+        </div>
+        <div class="chat-input-bar">
+          <input class="chat-input" placeholder="Reply as buyer, engineer, or manager…" />
+          <button class="btn btn-primary">Send</button>
+        </div>
+      </aside>
+    </div>
+    
+  </div>
+</div>

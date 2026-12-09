@@ -1,0 +1,2303 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CNC AI Quotation Workbench · Design Spec</title>
+<style>
+:root{--ink:#1c1f23;--muted:#6b7079;--line:#e6e8eb;--soft:#f6f7f9;--pick:#e9f0ff;--pick-ink:#2852c9;
+  --mono:"JetBrains Mono","SF Mono",ui-monospace,monospace;--sans:-apple-system,"PingFang SC","HarmonyOS Sans SC","Noto Sans SC","Microsoft YaHei",sans-serif}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);font:14px/1.6 var(--sans);background:#fff}
+.layout{display:flex;min-height:100vh}
+nav{width:232px;flex-shrink:0;border-right:1px solid var(--line);background:var(--soft);padding:20px 12px;position:sticky;top:0;height:100vh;overflow:auto}
+nav .brand{font-weight:600;margin:0 8px 16px;font-size:15px}
+nav h6{margin:16px 8px 4px;font-size:12px;font-weight:500;color:var(--muted)}
+nav h6.sub{margin-top:8px;padding-left:8px}
+nav a{display:block;padding:4px 8px;border-radius:4px;color:var(--ink);text-decoration:none;font-size:13px}
+nav a.on{background:var(--pick);color:var(--pick-ink)}
+main{flex:1;min-width:0;padding:32px 40px 80px;max-width:1240px}
+.page{display:none}.page.on{display:block}
+h1{font-size:28px;margin:0 0 4px;letter-spacing:-.01em}
+h2{font-size:18px;margin:32px 0 12px}
+.meta{color:var(--muted);font-size:13px}
+.chip{display:inline-block;padding:1px 8px;border-radius:4px;background:var(--pick);color:var(--pick-ink);font-size:12px;margin-left:8px;vertical-align:middle}
+.chip.custom{background:#fff4e5;color:#a35a00}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:16px}
+.thumb{display:block;color:inherit;text-decoration:none}
+.thumb .box{height:110px;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--soft);position:relative}
+.thumb iframe{width:250%;height:250%;transform:scale(.4);transform-origin:0 0;border:0;pointer-events:none}
+.thumb .cap{font:12px var(--mono);color:var(--muted);margin-top:6px}
+.states{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}
+.state h4{margin:0 0 6px;font-size:12px;font-weight:500;color:var(--muted);font-family:var(--mono)}
+.states.wide{grid-template-columns:1fr}
+.state iframe{width:100%;height:180px;border:1px solid var(--line);border-radius:6px;background:#fff}
+.state .skip{height:180px;border:1px dashed var(--line);border-radius:6px;display:flex;align-items:center;justify-content:center;padding:16px;color:var(--muted);font-size:13px;text-align:center}
+iframe.screen{width:100%;height:640px;border:1px solid var(--line);border-radius:6px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:16px}.pair iframe{width:100%;height:420px;border:1px solid var(--line);border-radius:6px}
+pre{background:var(--soft);border-radius:6px;padding:12px 14px;font:12.5px/1.6 var(--mono);overflow:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:500}
+td code{font-family:var(--mono);font-size:12px}
+.swatches{display:flex;flex-wrap:wrap;gap:12px}
+.sw{width:96px}.sw i{display:block;height:56px;border-radius:6px;border:1px solid var(--line)}
+.sw span{display:block;font:11px var(--mono);color:var(--muted);margin-top:4px;word-break:break-all}
+table.vars{table-layout:fixed}table.vars th:nth-child(1){width:15%}table.vars th:nth-child(2){width:36%}table.vars th:nth-child(3){width:28%}table.vars td:first-child{white-space:nowrap}table.vars td.v code{white-space:normal;word-break:break-word}table.vars td.v i{display:inline-block;width:18px;height:18px;border-radius:5px;border:1px solid var(--line);vertical-align:middle;margin-right:8px}
+.bar{height:12px;background:var(--pick-ink);border-radius:2px;margin:6px 0}
+@media (max-width:860px){nav{display:none}main{padding:20px}.pair{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="layout">
+<nav>
+<div class="brand">CNC AI Quotation Workbench · Design Spec</div>
+<h6>开始</h6>
+<a href="#/overview">方案概览</a>
+<a href="#/screens">页面原型</a>
+<a href="#/interfaces">Interface 总表</a>
+<h6>设计基础</h6>
+<a href="#/tokens">Tokens</a>
+<a href="#/dark">暗色模式对照</a>
+<a href="#/copy">文案规范</a>
+<h6>组件</h6>
+<h6 class="sub">输入</h6>
+<a href="#/c/rfq-intake-bar">RfqIntakeBar · Multi-Format Dropzone</a>
+<a href="#/c/policy-rule-editor">PolicyRuleEditor · What-If Rate Table</a>
+<h6 class="sub">数据展示</h6>
+<a href="#/c/kpi-strip">KpiStrip · Quote Summary Bar</a>
+<a href="#/c/quotation-table">QuotationTable · Auditable Line Items</a>
+<a href="#/c/parity-trace-panel">ParityTracePanel · Idempotency &amp; Telemetry</a>
+<h6 class="sub">反馈</h6>
+<a href="#/c/review-flag-card">ReviewFlagCard · Human Exception Item</a>
+<h6 class="sub">交互</h6>
+<a href="#/c/agent-followup-chat">AgentFollowUpChat · Multi-Turn Tool Loop</a>
+<h6>素材来源</h6>
+<a href="#/sources">模板 / 图标 / 字体 / license</a>
+</nav>
+<main>
+<section class="page" data-route="/overview"><div class="meta">方向 quiet-precision · 底座 Shadcn Admin</div>
+<h1>CNC AI Quotation Workbench · Design Spec</h1>
+<div class="meta">VARIANCE 3 · MOTION 2 · DENSITY 7</div>
+<h2>输入</h2><div class="grid">
+<a class="thumb" href="#/c/rfq-intake-bar"><div class="box"><iframe class="" loading="lazy" srcdoc="&lt;!doctype html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;/head&gt;&lt;body&gt;&lt;div class=&quot;panel&quot;&gt;
+  &lt;div class=&quot;panel-header&quot;&gt;
+    &lt;span class=&quot;panel-title&quot;&gt;RFQ Intake · Multi-Format Dropzone&lt;/span&gt;
+    &lt;div style=&quot;display:flex;gap:8px;align-items:center;&quot;&gt;
+      &lt;button class=&quot;btn&quot;&gt;Load Sample RFQ ▾&lt;/button&gt;
+      &lt;button class=&quot;btn btn-primary&quot;&gt;Run Quotation Agent&lt;/button&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;panel-body&quot;&gt;
+    &lt;div class=&quot;intake-grid&quot;&gt;
+      &lt;textarea class=&quot;intake-textarea&quot;&gt;Subject: RFQ-2026-118 - CNC parts, delivery in 6 weeks to Shah Alam plant. Please quote 5 parts (Excel + PPTX + Rev B drawing attached). Can you offer 15% off as a new customer?&lt;/textarea&gt;
+      &lt;div class=&quot;dropzone&quot;&gt;
+        &lt;div class=&quot;file-chips&quot;&gt;
+          &lt;span class=&quot;file-chip&quot;&gt;rfq_email.txt&lt;/span&gt;
+          &lt;span class=&quot;file-chip&quot;&gt;part_list.xlsx&lt;/span&gt;
+          &lt;span class=&quot;file-chip&quot;&gt;part_spec.pptx&lt;/span&gt;
+          &lt;span class=&quot;file-chip&quot;&gt;drawing_CVR-310_RevB.pdf&lt;/span&gt;
+        &lt;/div&gt;
+        &lt;div style=&quot;font-size:11px;color:var(--ink-muted);&quot;&gt;Drop .txt, .xlsx, .pptx, or .pdf · Structured tables parsed at 0 tokens&lt;/div&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;&lt;/html&gt;"></iframe></div><div class="cap">RfqIntakeBar · Multi-Format Dropzone</div></a>
+<a class="thumb" href="#/c/policy-rule-editor"><div class="box"><iframe class="" loading="lazy" srcdoc="&lt;!doctype html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;/head&gt;&lt;body&gt;&lt;div class=&quot;panel&quot;&gt;
+  &lt;div class=&quot;panel-header&quot;&gt;
+    &lt;span class=&quot;panel-title&quot;&gt;Pricing Policy &amp;amp; What-If Parameters (100% Deterministic)&lt;/span&gt;
+    &lt;div style=&quot;display:flex;gap:8px;&quot;&gt;
+      &lt;button class=&quot;btn&quot;&gt;Reset Defaults&lt;/button&gt;
+      &lt;button class=&quot;btn btn-primary&quot;&gt;Recalculate What-If&lt;/button&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;panel-body&quot;&gt;
+    &lt;div class=&quot;policy-grid&quot;&gt;
+      &lt;div class=&quot;field-box&quot;&gt;&lt;span class=&quot;field-label&quot;&gt;AL6061 Rate (MYR/kg)&lt;/span&gt;&lt;input class=&quot;field-input&quot; value=&quot;18.00&quot; readonly /&gt;&lt;/div&gt;
+      &lt;div class=&quot;field-box&quot;&gt;&lt;span class=&quot;field-label&quot;&gt;SS304 Rate (MYR/kg)&lt;/span&gt;&lt;input class=&quot;field-input&quot; value=&quot;22.00&quot; readonly /&gt;&lt;/div&gt;
+      &lt;div class=&quot;field-box&quot;&gt;&lt;span class=&quot;field-label&quot;&gt;Target Gross Margin (%)&lt;/span&gt;&lt;input class=&quot;field-input&quot; value=&quot;25.0&quot; readonly /&gt;&lt;/div&gt;
+      &lt;div class=&quot;field-box&quot;&gt;&lt;span class=&quot;field-label&quot;&gt;CNC 3-Axis (MYR/min)&lt;/span&gt;&lt;input class=&quot;field-input&quot; value=&quot;2.00&quot; readonly /&gt;&lt;/div&gt;
+      &lt;div class=&quot;field-box&quot;&gt;&lt;span class=&quot;field-label&quot;&gt;CNC 5-Axis (MYR/min)&lt;/span&gt;&lt;input class=&quot;field-input&quot; value=&quot;3.50&quot; readonly /&gt;&lt;/div&gt;
+      &lt;div class=&quot;field-box&quot;&gt;&lt;span class=&quot;field-label&quot;&gt;Large Quote Threshold (MYR)&lt;/span&gt;&lt;input class=&quot;field-input&quot; value=&quot;50,000.00&quot; readonly /&gt;&lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;&lt;/html&gt;"></iframe></div><div class="cap">PolicyRuleEditor · What-If Rate Table</div></a>
+</div>
+<h2>数据展示</h2><div class="grid">
+<a class="thumb" href="#/c/kpi-strip"><div class="box"><iframe class="" loading="lazy" srcdoc="&lt;!doctype html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;/head&gt;&lt;body&gt;&lt;div class=&quot;kpi-strip&quot;&gt;
+  &lt;div class=&quot;kpi-cell&quot;&gt;
+    &lt;div class=&quot;kpi-label&quot;&gt;Quotation Ref&lt;/div&gt;
+    &lt;div class=&quot;kpi-value mono&quot;&gt;QT-2026-118&lt;/div&gt;
+    &lt;div class=&quot;kpi-sub&quot;&gt;Revision R1 · Valid 30 days&lt;/div&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;kpi-cell&quot;&gt;
+    &lt;div class=&quot;kpi-label&quot;&gt;Quoted Grand Total&lt;/div&gt;
+    &lt;div class=&quot;kpi-value num&quot;&gt;MYR 74,684.00&lt;/div&gt;
+    &lt;div class=&quot;kpi-sub&quot;&gt;Excl. 2 held lines · 25% target GM&lt;/div&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;kpi-cell&quot;&gt;
+    &lt;div class=&quot;kpi-label&quot;&gt;Line Coverage&lt;/div&gt;
+    &lt;div class=&quot;kpi-value num&quot;&gt;3 Quoted / 2 Hold&lt;/div&gt;
+    &lt;div class=&quot;kpi-sub&quot;&gt;1 cross-file conflict flagged&lt;/div&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;kpi-cell&quot;&gt;
+    &lt;div class=&quot;kpi-label&quot;&gt;Approval Gate&lt;/div&gt;
+    &lt;div style=&quot;margin-top:4px;&quot;&gt;&lt;span class=&quot;badge badge-warning&quot;&gt;PENDING_SALES_MANAGER&lt;/span&gt;&lt;/div&gt;
+    &lt;div class=&quot;kpi-sub&quot;&gt;15% discount &amp;amp; &amp;ge; MYR 50k&lt;/div&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;&lt;/html&gt;"></iframe></div><div class="cap">KpiStrip · Quote Summary Bar</div></a>
+<a class="thumb" href="#/c/quotation-table"><div class="box"><iframe class="" loading="lazy" srcdoc="&lt;!doctype html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;/head&gt;&lt;body&gt;&lt;div class=&quot;panel&quot;&gt;
+  &lt;div class=&quot;panel-header&quot;&gt;
+    &lt;span class=&quot;panel-title&quot;&gt;Deterministic Quotation Breakdown (MYR)&lt;/span&gt;
+    &lt;div style=&quot;display:flex;gap:6px;&quot;&gt;
+      &lt;span class=&quot;badge badge-neutral&quot;&gt;Gateway Tool: price_canonical_rfq&lt;/span&gt;
+      &lt;button class=&quot;btn&quot;&gt;Download PDF&lt;/button&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+  &lt;table class=&quot;data-table&quot;&gt;
+    &lt;thead&gt;
+      &lt;tr&gt;
+        &lt;th&gt;Line&lt;/th&gt;&lt;th&gt;Part &amp;amp; Spec&lt;/th&gt;&lt;th&gt;Material&lt;/th&gt;&lt;th class=&quot;align-right&quot;&gt;Qty&lt;/th&gt;
+        &lt;th class=&quot;align-right&quot;&gt;Unit Cost&lt;/th&gt;&lt;th class=&quot;align-right&quot;&gt;Disc.&lt;/th&gt;
+        &lt;th class=&quot;align-right&quot;&gt;Unit Price&lt;/th&gt;&lt;th class=&quot;align-right&quot;&gt;Line Total&lt;/th&gt;&lt;th&gt;Status&lt;/th&gt;
+      &lt;/tr&gt;
+    &lt;/thead&gt;
+    &lt;tbody&gt;
+      &lt;tr class=&quot;row-selected&quot;&gt;
+        &lt;td class=&quot;num&quot;&gt;1&lt;/td&gt;
+        &lt;td&gt;&lt;strong&gt;BRK-100&lt;/strong&gt; · Mounting bracket (Anodise)&lt;/td&gt;
+        &lt;td class=&quot;mono&quot;&gt;AL6061&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;500&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;21.20&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;5%&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;26.86&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;&lt;strong&gt;13,430.00&lt;/strong&gt;&lt;/td&gt;
+        &lt;td&gt;&lt;span class=&quot;badge badge-success&quot;&gt;QUOTED&lt;/span&gt;&lt;/td&gt;
+      &lt;/tr&gt;
+      &lt;tr&gt;
+        &lt;td class=&quot;num&quot;&gt;2&lt;/td&gt;
+        &lt;td&gt;&lt;strong&gt;SHF-220&lt;/strong&gt; · Drive shaft &amp;Oslash;20x150&lt;/td&gt;
+        &lt;td class=&quot;mono&quot;&gt;SS304&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;200&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;40.89&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;0%&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;54.52&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;&lt;strong&gt;10,904.00&lt;/strong&gt;&lt;/td&gt;
+        &lt;td&gt;&lt;span class=&quot;badge badge-success&quot;&gt;QUOTED&lt;/span&gt;&lt;/td&gt;
+      &lt;/tr&gt;
+      &lt;tr&gt;
+        &lt;td class=&quot;num&quot;&gt;3&lt;/td&gt;
+        &lt;td&gt;&lt;strong&gt;CVR-310&lt;/strong&gt; · Pump cover (Clear anodise)&lt;/td&gt;
+        &lt;td class=&quot;mono&quot;&gt;AL6061&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;1,000&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;41.05&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;8%&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;50.35&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;&lt;strong&gt;50,350.00&lt;/strong&gt;&lt;/td&gt;
+        &lt;td&gt;&lt;span class=&quot;badge badge-warning&quot;&gt;CONFLICT&lt;/span&gt;&lt;/td&gt;
+      &lt;/tr&gt;
+      &lt;tr class=&quot;row-hold&quot;&gt;
+        &lt;td class=&quot;num&quot;&gt;4&lt;/td&gt;
+        &lt;td&gt;&lt;strong&gt;SPC-050&lt;/strong&gt; · Spacer&lt;/td&gt;
+        &lt;td class=&quot;mono&quot;&gt;SS304&lt;/td&gt;
+        &lt;td class=&quot;align-right mono&quot;&gt;TBC&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;—&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;—&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;—&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;—&lt;/td&gt;
+        &lt;td&gt;&lt;span class=&quot;badge badge-danger&quot;&gt;ON_HOLD&lt;/span&gt;&lt;/td&gt;
+      &lt;/tr&gt;
+      &lt;tr class=&quot;row-hold&quot;&gt;
+        &lt;td class=&quot;num&quot;&gt;5&lt;/td&gt;
+        &lt;td&gt;&lt;strong&gt;HSG-400&lt;/strong&gt; · Valve housing (&amp;plusmn;0.005 mm)&lt;/td&gt;
+        &lt;td class=&quot;mono&quot;&gt;Ti Gr5&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;50&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;—&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;—&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;—&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;—&lt;/td&gt;
+        &lt;td&gt;&lt;span class=&quot;badge badge-danger&quot;&gt;ON_HOLD&lt;/span&gt;&lt;/td&gt;
+      &lt;/tr&gt;
+    &lt;/tbody&gt;
+  &lt;/table&gt;
+  &lt;div class=&quot;trace-drawer&quot;&gt;
+    Rule Trace [Line 1 · BRK-100]: AL6061 (MYR 18.00/kg) &amp;times; 0.40 kg = 7.20 · CNC 3-axis (2.00/min) &amp;times; 6 min = 12.00 · Anodise = 1.50 · Setup 250/500 = 0.50 &amp;rarr; Cost 21.20 / 0.75 = 28.27 &amp;rarr; 5% tier = 26.86 &amp;times; 500 = MYR 13,430.00
+  &lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;&lt;/html&gt;"></iframe></div><div class="cap">QuotationTable · Auditable Line Items</div></a>
+<a class="thumb" href="#/c/parity-trace-panel"><div class="box"><iframe class="" loading="lazy" srcdoc="&lt;!doctype html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;/head&gt;&lt;body&gt;&lt;div class=&quot;panel&quot;&gt;
+  &lt;div class=&quot;panel-header&quot;&gt;
+    &lt;span class=&quot;panel-title&quot;&gt;Multi-Format Idempotency Verification · RFQ-2026-118&lt;/span&gt;
+    &lt;span class=&quot;badge badge-success&quot;&gt;PASS · 100% IDENTICAL&lt;/span&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;panel-body&quot;&gt;
+    &lt;div class=&quot;parity-grid&quot;&gt;
+      &lt;div class=&quot;panel&quot; style=&quot;padding:10px 12px;&quot;&gt;
+        &lt;div style=&quot;font-size:11px;color:var(--ink-muted);&quot;&gt;Format A · Email Body Only&lt;/div&gt;
+        &lt;div class=&quot;kpi-value num&quot; style=&quot;margin:4px 0;&quot;&gt;MYR 74,684.00&lt;/div&gt;
+        &lt;div style=&quot;font-size:11.5px;color:var(--ink-secondary);&quot;&gt;3 quoted · 2 on hold · 0.14 ms normalize&lt;/div&gt;
+      &lt;/div&gt;
+      &lt;div class=&quot;panel&quot; style=&quot;padding:10px 12px;&quot;&gt;
+        &lt;div style=&quot;font-size:11px;color:var(--ink-muted);&quot;&gt;Format B · Excel + PowerPoint&lt;/div&gt;
+        &lt;div class=&quot;kpi-value num&quot; style=&quot;margin:4px 0;&quot;&gt;MYR 74,684.00&lt;/div&gt;
+        &lt;div style=&quot;font-size:11.5px;color:var(--ink-secondary);&quot;&gt;3 quoted · 2 on hold · 0 LLM tokens&lt;/div&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;&lt;/html&gt;"></iframe></div><div class="cap">ParityTracePanel · Idempotency &amp; Telemetry</div></a>
+</div>
+<h2>反馈</h2><div class="grid">
+<a class="thumb" href="#/c/review-flag-card"><div class="box"><iframe class="" loading="lazy" srcdoc="&lt;!doctype html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;/head&gt;&lt;body&gt;&lt;div class=&quot;flag-card sev-high&quot;&gt;
+  &lt;div class=&quot;flag-meta&quot;&gt;
+    &lt;span class=&quot;badge badge-danger&quot;&gt;HIGH · DATA_CONFLICT&lt;/span&gt;
+    &lt;span class=&quot;badge badge-neutral&quot;&gt;Owner: Estimator&lt;/span&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;flag-title&quot;&gt;CVR-310: Cross-file quantity conflict (1,000 vs 800 pcs)&lt;/div&gt;
+  &lt;div class=&quot;flag-desc&quot;&gt;Commercial RFQ states 1,000 pcs (8% tier); Rev B drawing specifies 800 pcs (MYR 52.07/unit, MYR 41,656.00).&lt;/div&gt;
+  &lt;div class=&quot;flag-action&quot;&gt;Action: Confirm authoritative quantity with buyer before PO release.&lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;&lt;/html&gt;"></iframe></div><div class="cap">ReviewFlagCard · Human Exception Item</div></a>
+</div>
+<h2>交互</h2><div class="grid">
+<a class="thumb" href="#/c/agent-followup-chat"><div class="box"><iframe class="" loading="lazy" srcdoc="&lt;!doctype html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;/head&gt;&lt;body&gt;&lt;div class=&quot;panel&quot; style=&quot;max-width:460px;&quot;&gt;
+  &lt;div class=&quot;chat-header&quot;&gt;
+    &lt;div&gt;
+      &lt;div class=&quot;panel-title&quot;&gt;Agent Follow-Up &amp;amp; Approval Loop&lt;/div&gt;
+      &lt;div style=&quot;font-size:11px;color:var(--ink-muted);&quot;&gt;Memory-backed · Reprices via Gateway Tool&lt;/div&gt;
+    &lt;/div&gt;
+    &lt;span class=&quot;badge badge-primary&quot;&gt;Rev R2&lt;/span&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;chat-messages&quot;&gt;
+    &lt;div class=&quot;msg msg-user&quot;&gt;Buyer confirmed SPC-050 qty is 300 pcs and CVR-310 should proceed at 800 pcs.&lt;/div&gt;
+    &lt;div class=&quot;msg msg-agent&quot;&gt;
+      Updated &lt;strong&gt;SPC-050&lt;/strong&gt; (300 pcs &amp;rarr; lifted ON_HOLD) and resolved &lt;strong&gt;CVR-310&lt;/strong&gt; to 800 pcs (5% tier). Repriced via Gateway tool and saved &lt;strong&gt;QT-2026-118-R2&lt;/strong&gt;.
+      &lt;div class=&quot;delta-pill&quot;&gt;&lt;span&gt;Grand Total&lt;/span&gt;&lt;span&gt;MYR 74,684 &amp;rarr; &lt;strong&gt;MYR 68,240&lt;/strong&gt;&lt;/span&gt;&lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;chat-chips&quot;&gt;
+    &lt;button class=&quot;chip-btn&quot;&gt;Manager: Approve 10% counter-offer discount&lt;/button&gt;
+    &lt;button class=&quot;chip-btn&quot;&gt;Engineer: Quote HSG-400 at MYR 320/unit&lt;/button&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;chat-input-bar&quot;&gt;
+    &lt;input class=&quot;chat-input&quot; value=&quot;Sales manager approved 10% flat discount&quot; readonly /&gt;
+    &lt;button class=&quot;btn btn-primary&quot;&gt;Send&lt;/button&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;&lt;/html&gt;"></iframe></div><div class="cap">AgentFollowUpChat · Multi-Turn Tool Loop</div></a>
+</div></section>
+<section class="page" data-route="/screens"><h1>页面原型</h1><h2>1. Quotation Workbench (Main + Follow-Up Chat)</h2><iframe class="screen" loading="lazy" srcdoc="&lt;!doctype html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;/head&gt;&lt;body&gt;&lt;div class=&quot;app-shell&quot;&gt;
+  &lt;aside class=&quot;sidebar&quot;&gt;
+    &lt;div class=&quot;brand&quot;&gt;
+      &lt;div class=&quot;brand-mark&quot;&gt;QT&lt;/div&gt;
+      &lt;div&gt;
+        &lt;div class=&quot;brand-title&quot;&gt;CNC Quotation Agent&lt;/div&gt;
+        &lt;div class=&quot;brand-sub&quot;&gt;Bedrock AgentCore&lt;/div&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+    &lt;div&gt;
+      &lt;div class=&quot;nav-group-label&quot;&gt;Workspace&lt;/div&gt;
+      &lt;div class=&quot;nav-item active&quot;&gt;&lt;span&gt;Quotation Workbench&lt;/span&gt;&lt;span class=&quot;mono&quot; style=&quot;font-size:10.5px;&quot;&gt;R1&lt;/span&gt;&lt;/div&gt;
+&lt;div class=&quot;nav-item &quot;&gt;&lt;span&gt;Pricing Policy &amp; What-If&lt;/span&gt;&lt;span class=&quot;mono&quot; style=&quot;font-size:10.5px;&quot;&gt;25%&lt;/span&gt;&lt;/div&gt;
+&lt;div class=&quot;nav-item &quot;&gt;&lt;span&gt;Parity &amp; Observability&lt;/span&gt;&lt;span class=&quot;mono&quot; style=&quot;font-size:10.5px;&quot;&gt;23/23&lt;/span&gt;&lt;/div&gt;
+    &lt;/div&gt;
+    &lt;div class=&quot;runtime-card&quot;&gt;
+      &lt;div style=&quot;font-weight:600;margin-bottom:4px;&quot;&gt;Runtime Status&lt;/div&gt;
+      &lt;div class=&quot;runtime-row&quot;&gt;&lt;span&gt;Mode&lt;/span&gt;&lt;span class=&quot;mono&quot;&gt;pi&lt;/span&gt;&lt;/div&gt;
+      &lt;div class=&quot;runtime-row&quot;&gt;&lt;span&gt;Inference&lt;/span&gt;&lt;span class=&quot;mono&quot;&gt;ap-southeast-1&lt;/span&gt;&lt;/div&gt;
+      &lt;div class=&quot;runtime-row&quot;&gt;&lt;span&gt;Residency&lt;/span&gt;&lt;span class=&quot;mono&quot;&gt;ap-southeast-5&lt;/span&gt;&lt;/div&gt;
+      &lt;div class=&quot;runtime-row&quot;&gt;&lt;span&gt;Gateway&lt;/span&gt;&lt;span class=&quot;mono&quot;&gt;MCP / Local&lt;/span&gt;&lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/aside&gt;
+  &lt;div class=&quot;main-col&quot;&gt;
+    &lt;header class=&quot;topbar&quot;&gt;
+      &lt;div class=&quot;topbar-left&quot;&gt;
+        &lt;span class=&quot;topbar-title&quot;&gt;Quotation Workbench&lt;/span&gt;
+        &lt;span class=&quot;badge badge-neutral mono&quot;&gt;RFQ-2026-118&lt;/span&gt;
+      &lt;/div&gt;
+      &lt;div class=&quot;topbar-actions&quot;&gt;
+        &lt;span class=&quot;badge badge-success&quot;&gt;0-Hallucination Math&lt;/span&gt;
+        &lt;button class=&quot;btn&quot;&gt;Export Review JSON&lt;/button&gt;
+        &lt;button class=&quot;btn btn-primary&quot;&gt;Download PDF&lt;/button&gt;
+      &lt;/div&gt;
+    &lt;/header&gt;
+    
+    &lt;div class=&quot;workbench-grid&quot;&gt;
+      &lt;main class=&quot;workspace-pane&quot;&gt;
+        
+&lt;div class=&quot;panel&quot;&gt;
+  &lt;div class=&quot;panel-header&quot;&gt;
+    &lt;span class=&quot;panel-title&quot;&gt;RFQ Intake · Multi-Format Dropzone&lt;/span&gt;
+    &lt;div style=&quot;display:flex;gap:8px;align-items:center;&quot;&gt;
+      &lt;button class=&quot;btn&quot;&gt;Load Sample RFQ ▾&lt;/button&gt;
+      &lt;button class=&quot;btn btn-primary&quot;&gt;Run Quotation Agent&lt;/button&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;panel-body&quot;&gt;
+    &lt;div class=&quot;intake-grid&quot;&gt;
+      &lt;textarea class=&quot;intake-textarea&quot;&gt;Subject: RFQ-2026-118 - CNC parts, delivery in 6 weeks to Shah Alam plant. Please quote 5 parts (Excel + PPTX + Rev B drawing attached). Can you offer 15% off as a new customer?&lt;/textarea&gt;
+      &lt;div class=&quot;dropzone&quot;&gt;
+        &lt;div class=&quot;file-chips&quot;&gt;
+          &lt;span class=&quot;file-chip&quot;&gt;rfq_email.txt&lt;/span&gt;
+          &lt;span class=&quot;file-chip&quot;&gt;part_list.xlsx&lt;/span&gt;
+          &lt;span class=&quot;file-chip&quot;&gt;part_spec.pptx&lt;/span&gt;
+          &lt;span class=&quot;file-chip&quot;&gt;drawing_CVR-310_RevB.pdf&lt;/span&gt;
+        &lt;/div&gt;
+        &lt;div style=&quot;font-size:11px;color:var(--ink-muted);&quot;&gt;Drop .txt, .xlsx, .pptx, or .pdf · Structured tables parsed at 0 tokens&lt;/div&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+
+        
+&lt;div class=&quot;kpi-strip&quot;&gt;
+  &lt;div class=&quot;kpi-cell&quot;&gt;
+    &lt;div class=&quot;kpi-label&quot;&gt;Quotation Ref&lt;/div&gt;
+    &lt;div class=&quot;kpi-value mono&quot;&gt;QT-2026-118&lt;/div&gt;
+    &lt;div class=&quot;kpi-sub&quot;&gt;Revision R1 · Valid 30 days&lt;/div&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;kpi-cell&quot;&gt;
+    &lt;div class=&quot;kpi-label&quot;&gt;Quoted Grand Total&lt;/div&gt;
+    &lt;div class=&quot;kpi-value num&quot;&gt;MYR 74,684.00&lt;/div&gt;
+    &lt;div class=&quot;kpi-sub&quot;&gt;Excl. 2 held lines · 25% target GM&lt;/div&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;kpi-cell&quot;&gt;
+    &lt;div class=&quot;kpi-label&quot;&gt;Line Coverage&lt;/div&gt;
+    &lt;div class=&quot;kpi-value num&quot;&gt;3 Quoted / 2 Hold&lt;/div&gt;
+    &lt;div class=&quot;kpi-sub&quot;&gt;1 cross-file conflict flagged&lt;/div&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;kpi-cell&quot;&gt;
+    &lt;div class=&quot;kpi-label&quot;&gt;Approval Gate&lt;/div&gt;
+    &lt;div style=&quot;margin-top:4px;&quot;&gt;&lt;span class=&quot;badge badge-warning&quot;&gt;PENDING_SALES_MANAGER&lt;/span&gt;&lt;/div&gt;
+    &lt;div class=&quot;kpi-sub&quot;&gt;15% discount &amp;amp; &amp;ge; MYR 50k&lt;/div&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+
+        
+&lt;div class=&quot;panel&quot;&gt;
+  &lt;div class=&quot;panel-header&quot;&gt;
+    &lt;span class=&quot;panel-title&quot;&gt;Deterministic Quotation Breakdown (MYR)&lt;/span&gt;
+    &lt;div style=&quot;display:flex;gap:6px;&quot;&gt;
+      &lt;span class=&quot;badge badge-neutral&quot;&gt;Gateway Tool: price_canonical_rfq&lt;/span&gt;
+      &lt;button class=&quot;btn&quot;&gt;Download PDF&lt;/button&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+  &lt;table class=&quot;data-table&quot;&gt;
+    &lt;thead&gt;
+      &lt;tr&gt;
+        &lt;th&gt;Line&lt;/th&gt;&lt;th&gt;Part &amp;amp; Spec&lt;/th&gt;&lt;th&gt;Material&lt;/th&gt;&lt;th class=&quot;align-right&quot;&gt;Qty&lt;/th&gt;
+        &lt;th class=&quot;align-right&quot;&gt;Unit Cost&lt;/th&gt;&lt;th class=&quot;align-right&quot;&gt;Disc.&lt;/th&gt;
+        &lt;th class=&quot;align-right&quot;&gt;Unit Price&lt;/th&gt;&lt;th class=&quot;align-right&quot;&gt;Line Total&lt;/th&gt;&lt;th&gt;Status&lt;/th&gt;
+      &lt;/tr&gt;
+    &lt;/thead&gt;
+    &lt;tbody&gt;
+      &lt;tr class=&quot;row-selected&quot;&gt;
+        &lt;td class=&quot;num&quot;&gt;1&lt;/td&gt;
+        &lt;td&gt;&lt;strong&gt;BRK-100&lt;/strong&gt; · Mounting bracket (Anodise)&lt;/td&gt;
+        &lt;td class=&quot;mono&quot;&gt;AL6061&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;500&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;21.20&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;5%&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;26.86&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;&lt;strong&gt;13,430.00&lt;/strong&gt;&lt;/td&gt;
+        &lt;td&gt;&lt;span class=&quot;badge badge-success&quot;&gt;QUOTED&lt;/span&gt;&lt;/td&gt;
+      &lt;/tr&gt;
+      &lt;tr&gt;
+        &lt;td class=&quot;num&quot;&gt;2&lt;/td&gt;
+        &lt;td&gt;&lt;strong&gt;SHF-220&lt;/strong&gt; · Drive shaft &amp;Oslash;20x150&lt;/td&gt;
+        &lt;td class=&quot;mono&quot;&gt;SS304&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;200&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;40.89&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;0%&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;54.52&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;&lt;strong&gt;10,904.00&lt;/strong&gt;&lt;/td&gt;
+        &lt;td&gt;&lt;span class=&quot;badge badge-success&quot;&gt;QUOTED&lt;/span&gt;&lt;/td&gt;
+      &lt;/tr&gt;
+      &lt;tr&gt;
+        &lt;td class=&quot;num&quot;&gt;3&lt;/td&gt;
+        &lt;td&gt;&lt;strong&gt;CVR-310&lt;/strong&gt; · Pump cover (Clear anodise)&lt;/td&gt;
+        &lt;td class=&quot;mono&quot;&gt;AL6061&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;1,000&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;41.05&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;8%&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;50.35&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;&lt;strong&gt;50,350.00&lt;/strong&gt;&lt;/td&gt;
+        &lt;td&gt;&lt;span class=&quot;badge badge-warning&quot;&gt;CONFLICT&lt;/span&gt;&lt;/td&gt;
+      &lt;/tr&gt;
+      &lt;tr class=&quot;row-hold&quot;&gt;
+        &lt;td class=&quot;num&quot;&gt;4&lt;/td&gt;
+        &lt;td&gt;&lt;strong&gt;SPC-050&lt;/strong&gt; · Spacer&lt;/td&gt;
+        &lt;td class=&quot;mono&quot;&gt;SS304&lt;/td&gt;
+        &lt;td class=&quot;align-right mono&quot;&gt;TBC&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;—&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;—&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;—&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;—&lt;/td&gt;
+        &lt;td&gt;&lt;span class=&quot;badge badge-danger&quot;&gt;ON_HOLD&lt;/span&gt;&lt;/td&gt;
+      &lt;/tr&gt;
+      &lt;tr class=&quot;row-hold&quot;&gt;
+        &lt;td class=&quot;num&quot;&gt;5&lt;/td&gt;
+        &lt;td&gt;&lt;strong&gt;HSG-400&lt;/strong&gt; · Valve housing (&amp;plusmn;0.005 mm)&lt;/td&gt;
+        &lt;td class=&quot;mono&quot;&gt;Ti Gr5&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;50&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;—&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;—&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;—&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;—&lt;/td&gt;
+        &lt;td&gt;&lt;span class=&quot;badge badge-danger&quot;&gt;ON_HOLD&lt;/span&gt;&lt;/td&gt;
+      &lt;/tr&gt;
+    &lt;/tbody&gt;
+  &lt;/table&gt;
+  &lt;div class=&quot;trace-drawer&quot;&gt;
+    Rule Trace [Line 1 · BRK-100]: AL6061 (MYR 18.00/kg) &amp;times; 0.40 kg = 7.20 · CNC 3-axis (2.00/min) &amp;times; 6 min = 12.00 · Anodise = 1.50 · Setup 250/500 = 0.50 &amp;rarr; Cost 21.20 / 0.75 = 28.27 &amp;rarr; 5% tier = 26.86 &amp;times; 500 = MYR 13,430.00
+  &lt;/div&gt;
+&lt;/div&gt;
+
+        &lt;div class=&quot;flag-list&quot;&gt;
+          
+&lt;div class=&quot;flag-card sev-high&quot;&gt;
+  &lt;div class=&quot;flag-meta&quot;&gt;
+    &lt;span class=&quot;badge badge-danger&quot;&gt;HIGH · DATA_CONFLICT&lt;/span&gt;
+    &lt;span class=&quot;badge badge-neutral&quot;&gt;Owner: Estimator&lt;/span&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;flag-title&quot;&gt;CVR-310: Cross-file quantity conflict (1,000 vs 800 pcs)&lt;/div&gt;
+  &lt;div class=&quot;flag-desc&quot;&gt;Commercial RFQ states 1,000 pcs (8% tier); Rev B drawing specifies 800 pcs (MYR 52.07/unit, MYR 41,656.00).&lt;/div&gt;
+  &lt;div class=&quot;flag-action&quot;&gt;Action: Confirm authoritative quantity with buyer before PO release.&lt;/div&gt;
+&lt;/div&gt;
+
+          &lt;div class=&quot;flag-card sev-high&quot;&gt;
+            &lt;div class=&quot;flag-meta&quot;&gt;
+              &lt;span class=&quot;badge badge-danger&quot;&gt;HIGH · DISCOUNT_APPROVAL&lt;/span&gt;
+              &lt;span class=&quot;badge badge-neutral&quot;&gt;Owner: Sales Manager&lt;/span&gt;
+            &lt;/div&gt;
+            &lt;div class=&quot;flag-title&quot;&gt;Non-standard 15% discount requested (cap 8%)&lt;/div&gt;
+            &lt;div class=&quot;flag-desc&quot;&gt;PDF issued at standard tiers (MYR 74,684). Flat 15% compresses gross margin from 19.9% to 11.8%.&lt;/div&gt;
+            &lt;div class=&quot;flag-action&quot;&gt;Action: Approve, counter-offer (e.g. 10%), or decline in chat.&lt;/div&gt;
+          &lt;/div&gt;
+        &lt;/div&gt;
+      &lt;/main&gt;
+      &lt;aside class=&quot;chat-rail&quot;&gt;
+        &lt;div class=&quot;chat-header&quot;&gt;
+          &lt;div&gt;
+            &lt;div class=&quot;panel-title&quot;&gt;Agent Follow-Up Chat&lt;/div&gt;
+            &lt;div style=&quot;font-size:11px;color:var(--ink-muted);&quot;&gt;Clarifications · Overrides · Approvals&lt;/div&gt;
+          &lt;/div&gt;
+          &lt;span class=&quot;badge badge-primary&quot;&gt;Live&lt;/span&gt;
+        &lt;/div&gt;
+        &lt;div class=&quot;chat-messages&quot;&gt;
+          &lt;div class=&quot;msg msg-agent&quot;&gt;
+            Generated &lt;strong&gt;QT-2026-118&lt;/strong&gt; (MYR 74,684.00). 2 lines are on hold (&lt;code&gt;SPC-050&lt;/code&gt;, &lt;code&gt;HSG-400&lt;/code&gt;), &lt;code&gt;CVR-310&lt;/code&gt; has a quantity conflict, and 15% discount awaits Sales Manager sign-off.
+          &lt;/div&gt;
+          &lt;div class=&quot;msg msg-user&quot;&gt;Buyer confirmed SPC-050 qty is 300 pcs and CVR-310 should proceed at 800 pcs.&lt;/div&gt;
+          &lt;div class=&quot;msg msg-agent&quot;&gt;
+            Repriced via Gateway tool and saved &lt;strong&gt;QT-2026-118-R2&lt;/strong&gt;.
+            &lt;div class=&quot;delta-pill&quot;&gt;&lt;span&gt;New Total&lt;/span&gt;&lt;span&gt;&lt;strong&gt;MYR 68,240.00&lt;/strong&gt;&lt;/span&gt;&lt;/div&gt;
+          &lt;/div&gt;
+        &lt;/div&gt;
+        &lt;div class=&quot;chat-chips&quot;&gt;
+          &lt;button class=&quot;chip-btn&quot;&gt;Buyer: SPC-050 = 300 pcs, CVR-310 = 800 pcs&lt;/button&gt;
+          &lt;button class=&quot;chip-btn&quot;&gt;Manager: Approve 10% counter-offer&lt;/button&gt;
+          &lt;button class=&quot;chip-btn&quot;&gt;Engineer: Quote HSG-400 @ MYR 320/unit&lt;/button&gt;
+        &lt;/div&gt;
+        &lt;div class=&quot;chat-input-bar&quot;&gt;
+          &lt;input class=&quot;chat-input&quot; placeholder=&quot;Reply as buyer, engineer, or manager…&quot; /&gt;
+          &lt;button class=&quot;btn btn-primary&quot;&gt;Send&lt;/button&gt;
+        &lt;/div&gt;
+      &lt;/aside&gt;
+    &lt;/div&gt;
+    
+  &lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;&lt;/html&gt;"></iframe><h2>2. Pricing Policy &amp; What-If Studio</h2><iframe class="screen" loading="lazy" srcdoc="&lt;!doctype html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;/head&gt;&lt;body&gt;&lt;div class=&quot;app-shell&quot;&gt;
+  &lt;aside class=&quot;sidebar&quot;&gt;
+    &lt;div class=&quot;brand&quot;&gt;
+      &lt;div class=&quot;brand-mark&quot;&gt;QT&lt;/div&gt;
+      &lt;div&gt;
+        &lt;div class=&quot;brand-title&quot;&gt;CNC Quotation Agent&lt;/div&gt;
+        &lt;div class=&quot;brand-sub&quot;&gt;Bedrock AgentCore&lt;/div&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+    &lt;div&gt;
+      &lt;div class=&quot;nav-group-label&quot;&gt;Workspace&lt;/div&gt;
+      &lt;div class=&quot;nav-item &quot;&gt;&lt;span&gt;Quotation Workbench&lt;/span&gt;&lt;span class=&quot;mono&quot; style=&quot;font-size:10.5px;&quot;&gt;R1&lt;/span&gt;&lt;/div&gt;
+&lt;div class=&quot;nav-item active&quot;&gt;&lt;span&gt;Pricing Policy &amp; What-If&lt;/span&gt;&lt;span class=&quot;mono&quot; style=&quot;font-size:10.5px;&quot;&gt;25%&lt;/span&gt;&lt;/div&gt;
+&lt;div class=&quot;nav-item &quot;&gt;&lt;span&gt;Parity &amp; Observability&lt;/span&gt;&lt;span class=&quot;mono&quot; style=&quot;font-size:10.5px;&quot;&gt;23/23&lt;/span&gt;&lt;/div&gt;
+    &lt;/div&gt;
+    &lt;div class=&quot;runtime-card&quot;&gt;
+      &lt;div style=&quot;font-weight:600;margin-bottom:4px;&quot;&gt;Runtime Status&lt;/div&gt;
+      &lt;div class=&quot;runtime-row&quot;&gt;&lt;span&gt;Mode&lt;/span&gt;&lt;span class=&quot;mono&quot;&gt;pi&lt;/span&gt;&lt;/div&gt;
+      &lt;div class=&quot;runtime-row&quot;&gt;&lt;span&gt;Inference&lt;/span&gt;&lt;span class=&quot;mono&quot;&gt;ap-southeast-1&lt;/span&gt;&lt;/div&gt;
+      &lt;div class=&quot;runtime-row&quot;&gt;&lt;span&gt;Residency&lt;/span&gt;&lt;span class=&quot;mono&quot;&gt;ap-southeast-5&lt;/span&gt;&lt;/div&gt;
+      &lt;div class=&quot;runtime-row&quot;&gt;&lt;span&gt;Gateway&lt;/span&gt;&lt;span class=&quot;mono&quot;&gt;MCP / Local&lt;/span&gt;&lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/aside&gt;
+  &lt;div class=&quot;main-col&quot;&gt;
+    &lt;header class=&quot;topbar&quot;&gt;
+      &lt;div class=&quot;topbar-left&quot;&gt;
+        &lt;span class=&quot;topbar-title&quot;&gt;Pricing Policy &amp; What-If Studio&lt;/span&gt;
+        &lt;span class=&quot;badge badge-neutral mono&quot;&gt;RFQ-2026-118&lt;/span&gt;
+      &lt;/div&gt;
+      &lt;div class=&quot;topbar-actions&quot;&gt;
+        &lt;span class=&quot;badge badge-success&quot;&gt;0-Hallucination Math&lt;/span&gt;
+        &lt;button class=&quot;btn&quot;&gt;Export Review JSON&lt;/button&gt;
+        &lt;button class=&quot;btn btn-primary&quot;&gt;Download PDF&lt;/button&gt;
+      &lt;/div&gt;
+    &lt;/header&gt;
+    
+    &lt;main class=&quot;workspace-pane&quot; style=&quot;max-width:980px;&quot;&gt;
+      
+&lt;div class=&quot;panel&quot;&gt;
+  &lt;div class=&quot;panel-header&quot;&gt;
+    &lt;span class=&quot;panel-title&quot;&gt;Pricing Policy &amp;amp; What-If Parameters (100% Deterministic)&lt;/span&gt;
+    &lt;div style=&quot;display:flex;gap:8px;&quot;&gt;
+      &lt;button class=&quot;btn&quot;&gt;Reset Defaults&lt;/button&gt;
+      &lt;button class=&quot;btn btn-primary&quot;&gt;Recalculate What-If&lt;/button&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;panel-body&quot;&gt;
+    &lt;div class=&quot;policy-grid&quot;&gt;
+      &lt;div class=&quot;field-box&quot;&gt;&lt;span class=&quot;field-label&quot;&gt;AL6061 Rate (MYR/kg)&lt;/span&gt;&lt;input class=&quot;field-input&quot; value=&quot;18.00&quot; readonly /&gt;&lt;/div&gt;
+      &lt;div class=&quot;field-box&quot;&gt;&lt;span class=&quot;field-label&quot;&gt;SS304 Rate (MYR/kg)&lt;/span&gt;&lt;input class=&quot;field-input&quot; value=&quot;22.00&quot; readonly /&gt;&lt;/div&gt;
+      &lt;div class=&quot;field-box&quot;&gt;&lt;span class=&quot;field-label&quot;&gt;Target Gross Margin (%)&lt;/span&gt;&lt;input class=&quot;field-input&quot; value=&quot;25.0&quot; readonly /&gt;&lt;/div&gt;
+      &lt;div class=&quot;field-box&quot;&gt;&lt;span class=&quot;field-label&quot;&gt;CNC 3-Axis (MYR/min)&lt;/span&gt;&lt;input class=&quot;field-input&quot; value=&quot;2.00&quot; readonly /&gt;&lt;/div&gt;
+      &lt;div class=&quot;field-box&quot;&gt;&lt;span class=&quot;field-label&quot;&gt;CNC 5-Axis (MYR/min)&lt;/span&gt;&lt;input class=&quot;field-input&quot; value=&quot;3.50&quot; readonly /&gt;&lt;/div&gt;
+      &lt;div class=&quot;field-box&quot;&gt;&lt;span class=&quot;field-label&quot;&gt;Large Quote Threshold (MYR)&lt;/span&gt;&lt;input class=&quot;field-input&quot; value=&quot;50,000.00&quot; readonly /&gt;&lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+
+      &lt;div class=&quot;kpi-strip&quot;&gt;
+        &lt;div class=&quot;kpi-cell&quot;&gt;&lt;div class=&quot;kpi-label&quot;&gt;Baseline Total (25% GM)&lt;/div&gt;&lt;div class=&quot;kpi-value num&quot;&gt;MYR 74,684.00&lt;/div&gt;&lt;/div&gt;
+        &lt;div class=&quot;kpi-cell&quot;&gt;&lt;div class=&quot;kpi-label&quot;&gt;What-If Total (22% GM)&lt;/div&gt;&lt;div class=&quot;kpi-value num&quot;&gt;MYR 71,812.00&lt;/div&gt;&lt;/div&gt;
+        &lt;div class=&quot;kpi-cell&quot;&gt;&lt;div class=&quot;kpi-label&quot;&gt;Revenue Delta&lt;/div&gt;&lt;div class=&quot;kpi-value num&quot; style=&quot;color:var(--warning);&quot;&gt;-MYR 2,872.00&lt;/div&gt;&lt;/div&gt;
+        &lt;div class=&quot;kpi-cell&quot;&gt;&lt;div class=&quot;kpi-label&quot;&gt;Approval Gate&lt;/div&gt;&lt;div style=&quot;margin-top:4px;&quot;&gt;&lt;span class=&quot;badge badge-warning&quot;&gt;PENDING_SALES_MANAGER&lt;/span&gt;&lt;/div&gt;&lt;/div&gt;
+      &lt;/div&gt;
+    &lt;/main&gt;
+    
+  &lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;&lt;/html&gt;"></iframe><h2>3. Multi-Format Parity &amp; Observability</h2><iframe class="screen" loading="lazy" srcdoc="&lt;!doctype html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;/head&gt;&lt;body&gt;&lt;div class=&quot;app-shell&quot;&gt;
+  &lt;aside class=&quot;sidebar&quot;&gt;
+    &lt;div class=&quot;brand&quot;&gt;
+      &lt;div class=&quot;brand-mark&quot;&gt;QT&lt;/div&gt;
+      &lt;div&gt;
+        &lt;div class=&quot;brand-title&quot;&gt;CNC Quotation Agent&lt;/div&gt;
+        &lt;div class=&quot;brand-sub&quot;&gt;Bedrock AgentCore&lt;/div&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+    &lt;div&gt;
+      &lt;div class=&quot;nav-group-label&quot;&gt;Workspace&lt;/div&gt;
+      &lt;div class=&quot;nav-item &quot;&gt;&lt;span&gt;Quotation Workbench&lt;/span&gt;&lt;span class=&quot;mono&quot; style=&quot;font-size:10.5px;&quot;&gt;R1&lt;/span&gt;&lt;/div&gt;
+&lt;div class=&quot;nav-item &quot;&gt;&lt;span&gt;Pricing Policy &amp; What-If&lt;/span&gt;&lt;span class=&quot;mono&quot; style=&quot;font-size:10.5px;&quot;&gt;25%&lt;/span&gt;&lt;/div&gt;
+&lt;div class=&quot;nav-item active&quot;&gt;&lt;span&gt;Parity &amp; Observability&lt;/span&gt;&lt;span class=&quot;mono&quot; style=&quot;font-size:10.5px;&quot;&gt;23/23&lt;/span&gt;&lt;/div&gt;
+    &lt;/div&gt;
+    &lt;div class=&quot;runtime-card&quot;&gt;
+      &lt;div style=&quot;font-weight:600;margin-bottom:4px;&quot;&gt;Runtime Status&lt;/div&gt;
+      &lt;div class=&quot;runtime-row&quot;&gt;&lt;span&gt;Mode&lt;/span&gt;&lt;span class=&quot;mono&quot;&gt;pi&lt;/span&gt;&lt;/div&gt;
+      &lt;div class=&quot;runtime-row&quot;&gt;&lt;span&gt;Inference&lt;/span&gt;&lt;span class=&quot;mono&quot;&gt;ap-southeast-1&lt;/span&gt;&lt;/div&gt;
+      &lt;div class=&quot;runtime-row&quot;&gt;&lt;span&gt;Residency&lt;/span&gt;&lt;span class=&quot;mono&quot;&gt;ap-southeast-5&lt;/span&gt;&lt;/div&gt;
+      &lt;div class=&quot;runtime-row&quot;&gt;&lt;span&gt;Gateway&lt;/span&gt;&lt;span class=&quot;mono&quot;&gt;MCP / Local&lt;/span&gt;&lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/aside&gt;
+  &lt;div class=&quot;main-col&quot;&gt;
+    &lt;header class=&quot;topbar&quot;&gt;
+      &lt;div class=&quot;topbar-left&quot;&gt;
+        &lt;span class=&quot;topbar-title&quot;&gt;Multi-Format Parity &amp; Observability&lt;/span&gt;
+        &lt;span class=&quot;badge badge-neutral mono&quot;&gt;RFQ-2026-118&lt;/span&gt;
+      &lt;/div&gt;
+      &lt;div class=&quot;topbar-actions&quot;&gt;
+        &lt;span class=&quot;badge badge-success&quot;&gt;0-Hallucination Math&lt;/span&gt;
+        &lt;button class=&quot;btn&quot;&gt;Export Review JSON&lt;/button&gt;
+        &lt;button class=&quot;btn btn-primary&quot;&gt;Download PDF&lt;/button&gt;
+      &lt;/div&gt;
+    &lt;/header&gt;
+    
+    &lt;main class=&quot;workspace-pane&quot; style=&quot;max-width:980px;&quot;&gt;
+      
+&lt;div class=&quot;panel&quot;&gt;
+  &lt;div class=&quot;panel-header&quot;&gt;
+    &lt;span class=&quot;panel-title&quot;&gt;Multi-Format Idempotency Verification · RFQ-2026-118&lt;/span&gt;
+    &lt;span class=&quot;badge badge-success&quot;&gt;PASS · 100% IDENTICAL&lt;/span&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;panel-body&quot;&gt;
+    &lt;div class=&quot;parity-grid&quot;&gt;
+      &lt;div class=&quot;panel&quot; style=&quot;padding:10px 12px;&quot;&gt;
+        &lt;div style=&quot;font-size:11px;color:var(--ink-muted);&quot;&gt;Format A · Email Body Only&lt;/div&gt;
+        &lt;div class=&quot;kpi-value num&quot; style=&quot;margin:4px 0;&quot;&gt;MYR 74,684.00&lt;/div&gt;
+        &lt;div style=&quot;font-size:11.5px;color:var(--ink-secondary);&quot;&gt;3 quoted · 2 on hold · 0.14 ms normalize&lt;/div&gt;
+      &lt;/div&gt;
+      &lt;div class=&quot;panel&quot; style=&quot;padding:10px 12px;&quot;&gt;
+        &lt;div style=&quot;font-size:11px;color:var(--ink-muted);&quot;&gt;Format B · Excel + PowerPoint&lt;/div&gt;
+        &lt;div class=&quot;kpi-value num&quot; style=&quot;margin:4px 0;&quot;&gt;MYR 74,684.00&lt;/div&gt;
+        &lt;div style=&quot;font-size:11.5px;color:var(--ink-secondary);&quot;&gt;3 quoted · 2 on hold · 0 LLM tokens&lt;/div&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+
+      &lt;div class=&quot;panel&quot;&gt;
+        &lt;div class=&quot;panel-header&quot;&gt;&lt;span class=&quot;panel-title&quot;&gt;LangGraph &amp;amp; AgentCore Execution Trace&lt;/span&gt;&lt;span class=&quot;badge badge-info&quot;&gt;Est. Cost $0.00024 / quote&lt;/span&gt;&lt;/div&gt;
+        &lt;table class=&quot;data-table&quot;&gt;
+          &lt;thead&gt;&lt;tr&gt;&lt;th&gt;Node&lt;/th&gt;&lt;th&gt;Transport / Backend&lt;/th&gt;&lt;th class=&quot;align-right&quot;&gt;Duration&lt;/th&gt;&lt;th&gt;Details&lt;/th&gt;&lt;/tr&gt;&lt;/thead&gt;
+          &lt;tbody&gt;
+            &lt;tr&gt;&lt;td class=&quot;mono&quot;&gt;ingest_and_normalize&lt;/td&gt;&lt;td&gt;Deterministic + LLM Email&lt;/td&gt;&lt;td class=&quot;align-right num&quot;&gt;14.2 ms&lt;/td&gt;&lt;td&gt;5 parts extracted, 1 conflict detected&lt;/td&gt;&lt;/tr&gt;
+            &lt;tr&gt;&lt;td class=&quot;mono&quot;&gt;recall_memory&lt;/td&gt;&lt;td&gt;AgentCore Memory / Local JSON&lt;/td&gt;&lt;td class=&quot;align-right num&quot;&gt;0.4 ms&lt;/td&gt;&lt;td&gt;actor=example-customer-sdn-bhd&lt;/td&gt;&lt;/tr&gt;
+            &lt;tr&gt;&lt;td class=&quot;mono&quot;&gt;price_via_gateway&lt;/td&gt;&lt;td&gt;Gateway MCP (price_canonical_rfq)&lt;/td&gt;&lt;td class=&quot;align-right num&quot;&gt;0.9 ms&lt;/td&gt;&lt;td&gt;3 quoted, 2 held, MYR 74,684.00&lt;/td&gt;&lt;/tr&gt;
+            &lt;tr&gt;&lt;td class=&quot;mono&quot;&gt;draft_and_persist&lt;/td&gt;&lt;td&gt;Nova Lite / pi-runtime + Memory&lt;/td&gt;&lt;td class=&quot;align-right num&quot;&gt;1,420 ms&lt;/td&gt;&lt;td&gt;Email polished, QT-2026-118 persisted&lt;/td&gt;&lt;/tr&gt;
+          &lt;/tbody&gt;
+        &lt;/table&gt;
+      &lt;/div&gt;
+    &lt;/main&gt;
+    
+  &lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;&lt;/html&gt;"></iframe></section>
+<section class="page" data-route="/interfaces"><h1>Interface 总表</h1><pre>export type ExecutionMode = &quot;local&quot; | &quot;pi&quot; | &quot;agentcore&quot;;
+export type LineStatus = &quot;QUOTED&quot; | &quot;ON_HOLD&quot; | &quot;CONFLICT_FLAGGED&quot;;
+export type ApprovalStatus = &quot;AUTO_APPROVED&quot; | &quot;PENDING_SALES_MANAGER&quot; | &quot;PENDING_ENGINEERING&quot;;
+
+export interface PricingPolicy {
+  material_prices_myr_per_kg: Record&lt;string, number&gt;;
+  cnc_3axis_rate_myr_per_min: number;
+  cnc_5axis_rate_myr_per_min: number;
+  anodise_cost_per_part_myr: number;
+  setup_cost_per_line_myr: number;
+  target_gross_margin: number;
+  max_standard_discount_pct: number;
+  high_value_approval_threshold_myr: number;
+  manual_unit_prices_myr: Record&lt;string, number&gt;;
+  approved_discount_pct?: number | null;
+}
+
+export interface PricedLine {
+  line_no: number;
+  part_no: string;
+  description: string;
+  material: string;
+  qty?: number | null;
+  qty_display: string;
+  status: LineStatus;
+  unit_cost?: number | null;
+  list_unit_price?: number | null;
+  discount_pct: number;
+  final_unit_price?: number | null;
+  line_total?: number | null;
+  hold_reason?: string | null;
+  rule_trace: string[];
+}
+
+export interface ReviewFlag {
+  severity: &quot;HIGH&quot; | &quot;MEDIUM&quot; | &quot;INFO&quot;;
+  category: &quot;DATA_CONFLICT&quot; | &quot;MISSING_QTY&quot; | &quot;OUT_OF_SPEC&quot; | &quot;DISCOUNT_APPROVAL&quot; | &quot;HIGH_VALUE_APPROVAL&quot; | &quot;DELIVERY_RISK&quot;;
+  part_no?: string | null;
+  summary: string;
+  details: string;
+  recommended_action: string;
+  owner: &quot;Sales Manager&quot; | &quot;Estimator&quot; | &quot;Manufacturing Engineer&quot; | &quot;Buyer&quot;;
+}
+
+export interface FollowUpMessage {
+  role: &quot;user&quot; | &quot;assistant&quot;;
+  content: string;
+  actions_taken?: string[];
+  previous_total_myr?: number;
+  new_total_myr?: number;
+  revision?: number;
+}
+</pre></section>
+<section class="page" data-route="/tokens"><h1>Tokens</h1><h2>中性色阶</h2><div class="swatches"><div class="sw"><i style="background:oklch(0.985 0.004 250)"></i><span>neutral-0<br>oklch(0.985 0.004 250)</span></div><div class="sw"><i style="background:oklch(0.968 0.006 250)"></i><span>neutral-1<br>oklch(0.968 0.006 250)</span></div><div class="sw"><i style="background:oklch(0.895 0.01 250)"></i><span>neutral-2<br>oklch(0.895 0.01 250)</span></div><div class="sw"><i style="background:oklch(0.56 0.016 255)"></i><span>neutral-3<br>oklch(0.56 0.016 255)</span></div><div class="sw"><i style="background:oklch(0.19 0.02 255)"></i><span>neutral-4<br>oklch(0.19 0.02 255)</span></div></div><h2>语义色</h2><div class="swatches"><div class="sw"><i style="background:oklch(0.43 0.12 248)"></i><span>primary<br>oklch(0.43 0.12 248)</span></div><div class="sw"><i style="background:oklch(0.42 0.02 255)"></i><span>secondary<br>oklch(0.42 0.02 255)</span></div><div class="sw"><i style="background:oklch(0.56 0.016 255)"></i><span>tertiary<br>oklch(0.56 0.016 255)</span></div><div class="sw"><i style="background:oklch(0.49 0.11 230)"></i><span>info<br>oklch(0.49 0.11 230)</span></div><div class="sw"><i style="background:oklch(0.48 0.13 155)"></i><span>success<br>oklch(0.48 0.13 155)</span></div><div class="sw"><i style="background:oklch(0.58 0.14 70)"></i><span>warning<br>oklch(0.58 0.14 70)</span></div><div class="sw"><i style="background:oklch(0.51 0.17 25)"></i><span>danger<br>oklch(0.51 0.17 25)</span></div></div><h2>字体</h2><table><tr><td>display</td><td style="font-family:IBM Plex Sans">QT-2026-118 · MYR 74,684.00 · AL6061 ±0.05 mm</td><td><code>IBM Plex Sans</code></td></tr><tr><td>body</td><td style="font-family:IBM Plex Sans">QT-2026-118 · MYR 74,684.00 · AL6061 ±0.05 mm</td><td><code>IBM Plex Sans</code></td></tr><tr><td>mono</td><td style="font-family:JetBrains Mono">QT-2026-118 · MYR 74,684.00 · AL6061 ±0.05 mm</td><td><code>JetBrains Mono</code></td></tr></table><h2>字号刻度</h2><div style="font-size:11px">11px QT-2026-118 · MYR 74,684.00 · AL6061 ±0.05 mm</div><div style="font-size:12px">12px QT-2026-118 · MYR 74,684.00 · AL6061 ±0.05 mm</div><div style="font-size:13px">13px QT-2026-118 · MYR 74,684.00 · AL6061 ±0.05 mm</div><div style="font-size:14px">14px QT-2026-118 · MYR 74,684.00 · AL6061 ±0.05 mm</div><div style="font-size:18px">18px QT-2026-118 · MYR 74,684.00 · AL6061 ±0.05 mm</div><div style="font-size:22px">22px QT-2026-118 · MYR 74,684.00 · AL6061 ±0.05 mm</div><h2>圆角与阴影</h2><table><tr><td>radius-sm</td><td><code>4px</code></td></tr><tr><td>radius-md</td><td><code>6px</code></td></tr><tr><td>radius-lg</td><td><code>8px</code></td></tr><tr><td>shadow-none</td><td><code>none (1px border elevation only)</code></td></tr></table><h2>间距</h2><div><code>4</code><div class="bar" style="width:16.0px"></div></div><div><code>8</code><div class="bar" style="width:32.0px"></div></div><div><code>12</code><div class="bar" style="width:48.0px"></div></div><div><code>16</code><div class="bar" style="width:64.0px"></div></div><div><code>20</code><div class="bar" style="width:80.0px"></div></div><div><code>24</code><div class="bar" style="width:96.0px"></div></div><h2>CSS 变量对照</h2><h3>Surfaces &amp; Borders</h3><table class="vars"><tr><th>变量</th><th>浅色</th><th>深色</th><th>用途</th></tr><tr><td><code>--bg</code></td><td class="v"><i style="background:oklch(0.985 0.004 250)"></i><code>oklch(0.985 0.004 250)</code></td><td class="v"><i style="background:oklch(0.145 0.012 255)"></i><code>oklch(0.145 0.012 255)</code></td><td>Canvas background</td></tr><tr><td><code>--surface</code></td><td class="v"><i style="background:oklch(1 0 0)"></i><code>oklch(1 0 0)</code></td><td class="v"><i style="background:oklch(0.185 0.014 255)"></i><code>oklch(0.185 0.014 255)</code></td><td>Primary panels &amp; rails</td></tr><tr><td><code>--border</code></td><td class="v"><i style="background:oklch(0.895 0.01 250)"></i><code>oklch(0.895 0.01 250)</code></td><td class="v"><i style="background:oklch(0.29 0.016 255)"></i><code>oklch(0.29 0.016 255)</code></td><td>1px hairline divider</td></tr></table><h3>Semantic &amp; Status</h3><table class="vars"><tr><th>变量</th><th>浅色</th><th>深色</th><th>用途</th></tr><tr><td><code>--primary</code></td><td class="v"><i style="background:oklch(0.43 0.12 248)"></i><code>oklch(0.43 0.12 248)</code></td><td class="v"><i style="background:oklch(0.67 0.14 245)"></i><code>oklch(0.67 0.14 245)</code></td><td>Primary CTA &amp; active tab</td></tr><tr><td><code>--success</code></td><td class="v"><i style="background:oklch(0.48 0.13 155)"></i><code>oklch(0.48 0.13 155)</code></td><td class="v"><i style="background:oklch(0.70 0.14 155)"></i><code>oklch(0.70 0.14 155)</code></td><td>QUOTED / Parity PASS</td></tr><tr><td><code>--warning</code></td><td class="v"><i style="background:oklch(0.58 0.14 70)"></i><code>oklch(0.58 0.14 70)</code></td><td class="v"><i style="background:oklch(0.76 0.14 75)"></i><code>oklch(0.76 0.14 75)</code></td><td>CONFLICT / PENDING_SALES_MANAGER</td></tr><tr><td><code>--danger</code></td><td class="v"><i style="background:oklch(0.51 0.17 25)"></i><code>oklch(0.51 0.17 25)</code></td><td class="v"><i style="background:oklch(0.69 0.16 25)"></i><code>oklch(0.69 0.16 25)</code></td><td>ON_HOLD / HIGH flag</td></tr></table></section>
+<section class="page" data-route="/dark"><h1>暗色模式对照</h1><div class="pair"><div><h2>浅色</h2><iframe class="" loading="lazy" srcdoc="&lt;!doctype html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;/head&gt;&lt;body&gt;&lt;div class=&quot;app-shell&quot;&gt;
+  &lt;aside class=&quot;sidebar&quot;&gt;
+    &lt;div class=&quot;brand&quot;&gt;
+      &lt;div class=&quot;brand-mark&quot;&gt;QT&lt;/div&gt;
+      &lt;div&gt;
+        &lt;div class=&quot;brand-title&quot;&gt;CNC Quotation Agent&lt;/div&gt;
+        &lt;div class=&quot;brand-sub&quot;&gt;Bedrock AgentCore&lt;/div&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+    &lt;div&gt;
+      &lt;div class=&quot;nav-group-label&quot;&gt;Workspace&lt;/div&gt;
+      &lt;div class=&quot;nav-item active&quot;&gt;&lt;span&gt;Quotation Workbench&lt;/span&gt;&lt;span class=&quot;mono&quot; style=&quot;font-size:10.5px;&quot;&gt;R1&lt;/span&gt;&lt;/div&gt;
+&lt;div class=&quot;nav-item &quot;&gt;&lt;span&gt;Pricing Policy &amp; What-If&lt;/span&gt;&lt;span class=&quot;mono&quot; style=&quot;font-size:10.5px;&quot;&gt;25%&lt;/span&gt;&lt;/div&gt;
+&lt;div class=&quot;nav-item &quot;&gt;&lt;span&gt;Parity &amp; Observability&lt;/span&gt;&lt;span class=&quot;mono&quot; style=&quot;font-size:10.5px;&quot;&gt;23/23&lt;/span&gt;&lt;/div&gt;
+    &lt;/div&gt;
+    &lt;div class=&quot;runtime-card&quot;&gt;
+      &lt;div style=&quot;font-weight:600;margin-bottom:4px;&quot;&gt;Runtime Status&lt;/div&gt;
+      &lt;div class=&quot;runtime-row&quot;&gt;&lt;span&gt;Mode&lt;/span&gt;&lt;span class=&quot;mono&quot;&gt;pi&lt;/span&gt;&lt;/div&gt;
+      &lt;div class=&quot;runtime-row&quot;&gt;&lt;span&gt;Inference&lt;/span&gt;&lt;span class=&quot;mono&quot;&gt;ap-southeast-1&lt;/span&gt;&lt;/div&gt;
+      &lt;div class=&quot;runtime-row&quot;&gt;&lt;span&gt;Residency&lt;/span&gt;&lt;span class=&quot;mono&quot;&gt;ap-southeast-5&lt;/span&gt;&lt;/div&gt;
+      &lt;div class=&quot;runtime-row&quot;&gt;&lt;span&gt;Gateway&lt;/span&gt;&lt;span class=&quot;mono&quot;&gt;MCP / Local&lt;/span&gt;&lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/aside&gt;
+  &lt;div class=&quot;main-col&quot;&gt;
+    &lt;header class=&quot;topbar&quot;&gt;
+      &lt;div class=&quot;topbar-left&quot;&gt;
+        &lt;span class=&quot;topbar-title&quot;&gt;Quotation Workbench&lt;/span&gt;
+        &lt;span class=&quot;badge badge-neutral mono&quot;&gt;RFQ-2026-118&lt;/span&gt;
+      &lt;/div&gt;
+      &lt;div class=&quot;topbar-actions&quot;&gt;
+        &lt;span class=&quot;badge badge-success&quot;&gt;0-Hallucination Math&lt;/span&gt;
+        &lt;button class=&quot;btn&quot;&gt;Export Review JSON&lt;/button&gt;
+        &lt;button class=&quot;btn btn-primary&quot;&gt;Download PDF&lt;/button&gt;
+      &lt;/div&gt;
+    &lt;/header&gt;
+    
+    &lt;div class=&quot;workbench-grid&quot;&gt;
+      &lt;main class=&quot;workspace-pane&quot;&gt;
+        
+&lt;div class=&quot;panel&quot;&gt;
+  &lt;div class=&quot;panel-header&quot;&gt;
+    &lt;span class=&quot;panel-title&quot;&gt;RFQ Intake · Multi-Format Dropzone&lt;/span&gt;
+    &lt;div style=&quot;display:flex;gap:8px;align-items:center;&quot;&gt;
+      &lt;button class=&quot;btn&quot;&gt;Load Sample RFQ ▾&lt;/button&gt;
+      &lt;button class=&quot;btn btn-primary&quot;&gt;Run Quotation Agent&lt;/button&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;panel-body&quot;&gt;
+    &lt;div class=&quot;intake-grid&quot;&gt;
+      &lt;textarea class=&quot;intake-textarea&quot;&gt;Subject: RFQ-2026-118 - CNC parts, delivery in 6 weeks to Shah Alam plant. Please quote 5 parts (Excel + PPTX + Rev B drawing attached). Can you offer 15% off as a new customer?&lt;/textarea&gt;
+      &lt;div class=&quot;dropzone&quot;&gt;
+        &lt;div class=&quot;file-chips&quot;&gt;
+          &lt;span class=&quot;file-chip&quot;&gt;rfq_email.txt&lt;/span&gt;
+          &lt;span class=&quot;file-chip&quot;&gt;part_list.xlsx&lt;/span&gt;
+          &lt;span class=&quot;file-chip&quot;&gt;part_spec.pptx&lt;/span&gt;
+          &lt;span class=&quot;file-chip&quot;&gt;drawing_CVR-310_RevB.pdf&lt;/span&gt;
+        &lt;/div&gt;
+        &lt;div style=&quot;font-size:11px;color:var(--ink-muted);&quot;&gt;Drop .txt, .xlsx, .pptx, or .pdf · Structured tables parsed at 0 tokens&lt;/div&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+
+        
+&lt;div class=&quot;kpi-strip&quot;&gt;
+  &lt;div class=&quot;kpi-cell&quot;&gt;
+    &lt;div class=&quot;kpi-label&quot;&gt;Quotation Ref&lt;/div&gt;
+    &lt;div class=&quot;kpi-value mono&quot;&gt;QT-2026-118&lt;/div&gt;
+    &lt;div class=&quot;kpi-sub&quot;&gt;Revision R1 · Valid 30 days&lt;/div&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;kpi-cell&quot;&gt;
+    &lt;div class=&quot;kpi-label&quot;&gt;Quoted Grand Total&lt;/div&gt;
+    &lt;div class=&quot;kpi-value num&quot;&gt;MYR 74,684.00&lt;/div&gt;
+    &lt;div class=&quot;kpi-sub&quot;&gt;Excl. 2 held lines · 25% target GM&lt;/div&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;kpi-cell&quot;&gt;
+    &lt;div class=&quot;kpi-label&quot;&gt;Line Coverage&lt;/div&gt;
+    &lt;div class=&quot;kpi-value num&quot;&gt;3 Quoted / 2 Hold&lt;/div&gt;
+    &lt;div class=&quot;kpi-sub&quot;&gt;1 cross-file conflict flagged&lt;/div&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;kpi-cell&quot;&gt;
+    &lt;div class=&quot;kpi-label&quot;&gt;Approval Gate&lt;/div&gt;
+    &lt;div style=&quot;margin-top:4px;&quot;&gt;&lt;span class=&quot;badge badge-warning&quot;&gt;PENDING_SALES_MANAGER&lt;/span&gt;&lt;/div&gt;
+    &lt;div class=&quot;kpi-sub&quot;&gt;15% discount &amp;amp; &amp;ge; MYR 50k&lt;/div&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+
+        
+&lt;div class=&quot;panel&quot;&gt;
+  &lt;div class=&quot;panel-header&quot;&gt;
+    &lt;span class=&quot;panel-title&quot;&gt;Deterministic Quotation Breakdown (MYR)&lt;/span&gt;
+    &lt;div style=&quot;display:flex;gap:6px;&quot;&gt;
+      &lt;span class=&quot;badge badge-neutral&quot;&gt;Gateway Tool: price_canonical_rfq&lt;/span&gt;
+      &lt;button class=&quot;btn&quot;&gt;Download PDF&lt;/button&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+  &lt;table class=&quot;data-table&quot;&gt;
+    &lt;thead&gt;
+      &lt;tr&gt;
+        &lt;th&gt;Line&lt;/th&gt;&lt;th&gt;Part &amp;amp; Spec&lt;/th&gt;&lt;th&gt;Material&lt;/th&gt;&lt;th class=&quot;align-right&quot;&gt;Qty&lt;/th&gt;
+        &lt;th class=&quot;align-right&quot;&gt;Unit Cost&lt;/th&gt;&lt;th class=&quot;align-right&quot;&gt;Disc.&lt;/th&gt;
+        &lt;th class=&quot;align-right&quot;&gt;Unit Price&lt;/th&gt;&lt;th class=&quot;align-right&quot;&gt;Line Total&lt;/th&gt;&lt;th&gt;Status&lt;/th&gt;
+      &lt;/tr&gt;
+    &lt;/thead&gt;
+    &lt;tbody&gt;
+      &lt;tr class=&quot;row-selected&quot;&gt;
+        &lt;td class=&quot;num&quot;&gt;1&lt;/td&gt;
+        &lt;td&gt;&lt;strong&gt;BRK-100&lt;/strong&gt; · Mounting bracket (Anodise)&lt;/td&gt;
+        &lt;td class=&quot;mono&quot;&gt;AL6061&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;500&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;21.20&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;5%&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;26.86&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;&lt;strong&gt;13,430.00&lt;/strong&gt;&lt;/td&gt;
+        &lt;td&gt;&lt;span class=&quot;badge badge-success&quot;&gt;QUOTED&lt;/span&gt;&lt;/td&gt;
+      &lt;/tr&gt;
+      &lt;tr&gt;
+        &lt;td class=&quot;num&quot;&gt;2&lt;/td&gt;
+        &lt;td&gt;&lt;strong&gt;SHF-220&lt;/strong&gt; · Drive shaft &amp;Oslash;20x150&lt;/td&gt;
+        &lt;td class=&quot;mono&quot;&gt;SS304&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;200&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;40.89&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;0%&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;54.52&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;&lt;strong&gt;10,904.00&lt;/strong&gt;&lt;/td&gt;
+        &lt;td&gt;&lt;span class=&quot;badge badge-success&quot;&gt;QUOTED&lt;/span&gt;&lt;/td&gt;
+      &lt;/tr&gt;
+      &lt;tr&gt;
+        &lt;td class=&quot;num&quot;&gt;3&lt;/td&gt;
+        &lt;td&gt;&lt;strong&gt;CVR-310&lt;/strong&gt; · Pump cover (Clear anodise)&lt;/td&gt;
+        &lt;td class=&quot;mono&quot;&gt;AL6061&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;1,000&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;41.05&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;8%&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;50.35&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;&lt;strong&gt;50,350.00&lt;/strong&gt;&lt;/td&gt;
+        &lt;td&gt;&lt;span class=&quot;badge badge-warning&quot;&gt;CONFLICT&lt;/span&gt;&lt;/td&gt;
+      &lt;/tr&gt;
+      &lt;tr class=&quot;row-hold&quot;&gt;
+        &lt;td class=&quot;num&quot;&gt;4&lt;/td&gt;
+        &lt;td&gt;&lt;strong&gt;SPC-050&lt;/strong&gt; · Spacer&lt;/td&gt;
+        &lt;td class=&quot;mono&quot;&gt;SS304&lt;/td&gt;
+        &lt;td class=&quot;align-right mono&quot;&gt;TBC&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;—&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;—&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;—&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;—&lt;/td&gt;
+        &lt;td&gt;&lt;span class=&quot;badge badge-danger&quot;&gt;ON_HOLD&lt;/span&gt;&lt;/td&gt;
+      &lt;/tr&gt;
+      &lt;tr class=&quot;row-hold&quot;&gt;
+        &lt;td class=&quot;num&quot;&gt;5&lt;/td&gt;
+        &lt;td&gt;&lt;strong&gt;HSG-400&lt;/strong&gt; · Valve housing (&amp;plusmn;0.005 mm)&lt;/td&gt;
+        &lt;td class=&quot;mono&quot;&gt;Ti Gr5&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;50&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;—&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;—&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;—&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;—&lt;/td&gt;
+        &lt;td&gt;&lt;span class=&quot;badge badge-danger&quot;&gt;ON_HOLD&lt;/span&gt;&lt;/td&gt;
+      &lt;/tr&gt;
+    &lt;/tbody&gt;
+  &lt;/table&gt;
+  &lt;div class=&quot;trace-drawer&quot;&gt;
+    Rule Trace [Line 1 · BRK-100]: AL6061 (MYR 18.00/kg) &amp;times; 0.40 kg = 7.20 · CNC 3-axis (2.00/min) &amp;times; 6 min = 12.00 · Anodise = 1.50 · Setup 250/500 = 0.50 &amp;rarr; Cost 21.20 / 0.75 = 28.27 &amp;rarr; 5% tier = 26.86 &amp;times; 500 = MYR 13,430.00
+  &lt;/div&gt;
+&lt;/div&gt;
+
+        &lt;div class=&quot;flag-list&quot;&gt;
+          
+&lt;div class=&quot;flag-card sev-high&quot;&gt;
+  &lt;div class=&quot;flag-meta&quot;&gt;
+    &lt;span class=&quot;badge badge-danger&quot;&gt;HIGH · DATA_CONFLICT&lt;/span&gt;
+    &lt;span class=&quot;badge badge-neutral&quot;&gt;Owner: Estimator&lt;/span&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;flag-title&quot;&gt;CVR-310: Cross-file quantity conflict (1,000 vs 800 pcs)&lt;/div&gt;
+  &lt;div class=&quot;flag-desc&quot;&gt;Commercial RFQ states 1,000 pcs (8% tier); Rev B drawing specifies 800 pcs (MYR 52.07/unit, MYR 41,656.00).&lt;/div&gt;
+  &lt;div class=&quot;flag-action&quot;&gt;Action: Confirm authoritative quantity with buyer before PO release.&lt;/div&gt;
+&lt;/div&gt;
+
+          &lt;div class=&quot;flag-card sev-high&quot;&gt;
+            &lt;div class=&quot;flag-meta&quot;&gt;
+              &lt;span class=&quot;badge badge-danger&quot;&gt;HIGH · DISCOUNT_APPROVAL&lt;/span&gt;
+              &lt;span class=&quot;badge badge-neutral&quot;&gt;Owner: Sales Manager&lt;/span&gt;
+            &lt;/div&gt;
+            &lt;div class=&quot;flag-title&quot;&gt;Non-standard 15% discount requested (cap 8%)&lt;/div&gt;
+            &lt;div class=&quot;flag-desc&quot;&gt;PDF issued at standard tiers (MYR 74,684). Flat 15% compresses gross margin from 19.9% to 11.8%.&lt;/div&gt;
+            &lt;div class=&quot;flag-action&quot;&gt;Action: Approve, counter-offer (e.g. 10%), or decline in chat.&lt;/div&gt;
+          &lt;/div&gt;
+        &lt;/div&gt;
+      &lt;/main&gt;
+      &lt;aside class=&quot;chat-rail&quot;&gt;
+        &lt;div class=&quot;chat-header&quot;&gt;
+          &lt;div&gt;
+            &lt;div class=&quot;panel-title&quot;&gt;Agent Follow-Up Chat&lt;/div&gt;
+            &lt;div style=&quot;font-size:11px;color:var(--ink-muted);&quot;&gt;Clarifications · Overrides · Approvals&lt;/div&gt;
+          &lt;/div&gt;
+          &lt;span class=&quot;badge badge-primary&quot;&gt;Live&lt;/span&gt;
+        &lt;/div&gt;
+        &lt;div class=&quot;chat-messages&quot;&gt;
+          &lt;div class=&quot;msg msg-agent&quot;&gt;
+            Generated &lt;strong&gt;QT-2026-118&lt;/strong&gt; (MYR 74,684.00). 2 lines are on hold (&lt;code&gt;SPC-050&lt;/code&gt;, &lt;code&gt;HSG-400&lt;/code&gt;), &lt;code&gt;CVR-310&lt;/code&gt; has a quantity conflict, and 15% discount awaits Sales Manager sign-off.
+          &lt;/div&gt;
+          &lt;div class=&quot;msg msg-user&quot;&gt;Buyer confirmed SPC-050 qty is 300 pcs and CVR-310 should proceed at 800 pcs.&lt;/div&gt;
+          &lt;div class=&quot;msg msg-agent&quot;&gt;
+            Repriced via Gateway tool and saved &lt;strong&gt;QT-2026-118-R2&lt;/strong&gt;.
+            &lt;div class=&quot;delta-pill&quot;&gt;&lt;span&gt;New Total&lt;/span&gt;&lt;span&gt;&lt;strong&gt;MYR 68,240.00&lt;/strong&gt;&lt;/span&gt;&lt;/div&gt;
+          &lt;/div&gt;
+        &lt;/div&gt;
+        &lt;div class=&quot;chat-chips&quot;&gt;
+          &lt;button class=&quot;chip-btn&quot;&gt;Buyer: SPC-050 = 300 pcs, CVR-310 = 800 pcs&lt;/button&gt;
+          &lt;button class=&quot;chip-btn&quot;&gt;Manager: Approve 10% counter-offer&lt;/button&gt;
+          &lt;button class=&quot;chip-btn&quot;&gt;Engineer: Quote HSG-400 @ MYR 320/unit&lt;/button&gt;
+        &lt;/div&gt;
+        &lt;div class=&quot;chat-input-bar&quot;&gt;
+          &lt;input class=&quot;chat-input&quot; placeholder=&quot;Reply as buyer, engineer, or manager…&quot; /&gt;
+          &lt;button class=&quot;btn btn-primary&quot;&gt;Send&lt;/button&gt;
+        &lt;/div&gt;
+      &lt;/aside&gt;
+    &lt;/div&gt;
+    
+  &lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;&lt;/html&gt;"></iframe></div><div><h2>暗色</h2><iframe class="" loading="lazy" srcdoc="&lt;!doctype html&gt;&lt;html data-theme=&quot;dark&quot;&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;/head&gt;&lt;body data-theme=&quot;dark&quot;&gt;&lt;div class=&quot;app-shell&quot;&gt;
+  &lt;aside class=&quot;sidebar&quot;&gt;
+    &lt;div class=&quot;brand&quot;&gt;
+      &lt;div class=&quot;brand-mark&quot;&gt;QT&lt;/div&gt;
+      &lt;div&gt;
+        &lt;div class=&quot;brand-title&quot;&gt;CNC Quotation Agent&lt;/div&gt;
+        &lt;div class=&quot;brand-sub&quot;&gt;Bedrock AgentCore&lt;/div&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+    &lt;div&gt;
+      &lt;div class=&quot;nav-group-label&quot;&gt;Workspace&lt;/div&gt;
+      &lt;div class=&quot;nav-item active&quot;&gt;&lt;span&gt;Quotation Workbench&lt;/span&gt;&lt;span class=&quot;mono&quot; style=&quot;font-size:10.5px;&quot;&gt;R1&lt;/span&gt;&lt;/div&gt;
+&lt;div class=&quot;nav-item &quot;&gt;&lt;span&gt;Pricing Policy &amp; What-If&lt;/span&gt;&lt;span class=&quot;mono&quot; style=&quot;font-size:10.5px;&quot;&gt;25%&lt;/span&gt;&lt;/div&gt;
+&lt;div class=&quot;nav-item &quot;&gt;&lt;span&gt;Parity &amp; Observability&lt;/span&gt;&lt;span class=&quot;mono&quot; style=&quot;font-size:10.5px;&quot;&gt;23/23&lt;/span&gt;&lt;/div&gt;
+    &lt;/div&gt;
+    &lt;div class=&quot;runtime-card&quot;&gt;
+      &lt;div style=&quot;font-weight:600;margin-bottom:4px;&quot;&gt;Runtime Status&lt;/div&gt;
+      &lt;div class=&quot;runtime-row&quot;&gt;&lt;span&gt;Mode&lt;/span&gt;&lt;span class=&quot;mono&quot;&gt;pi&lt;/span&gt;&lt;/div&gt;
+      &lt;div class=&quot;runtime-row&quot;&gt;&lt;span&gt;Inference&lt;/span&gt;&lt;span class=&quot;mono&quot;&gt;ap-southeast-1&lt;/span&gt;&lt;/div&gt;
+      &lt;div class=&quot;runtime-row&quot;&gt;&lt;span&gt;Residency&lt;/span&gt;&lt;span class=&quot;mono&quot;&gt;ap-southeast-5&lt;/span&gt;&lt;/div&gt;
+      &lt;div class=&quot;runtime-row&quot;&gt;&lt;span&gt;Gateway&lt;/span&gt;&lt;span class=&quot;mono&quot;&gt;MCP / Local&lt;/span&gt;&lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/aside&gt;
+  &lt;div class=&quot;main-col&quot;&gt;
+    &lt;header class=&quot;topbar&quot;&gt;
+      &lt;div class=&quot;topbar-left&quot;&gt;
+        &lt;span class=&quot;topbar-title&quot;&gt;Quotation Workbench&lt;/span&gt;
+        &lt;span class=&quot;badge badge-neutral mono&quot;&gt;RFQ-2026-118&lt;/span&gt;
+      &lt;/div&gt;
+      &lt;div class=&quot;topbar-actions&quot;&gt;
+        &lt;span class=&quot;badge badge-success&quot;&gt;0-Hallucination Math&lt;/span&gt;
+        &lt;button class=&quot;btn&quot;&gt;Export Review JSON&lt;/button&gt;
+        &lt;button class=&quot;btn btn-primary&quot;&gt;Download PDF&lt;/button&gt;
+      &lt;/div&gt;
+    &lt;/header&gt;
+    
+    &lt;div class=&quot;workbench-grid&quot;&gt;
+      &lt;main class=&quot;workspace-pane&quot;&gt;
+        
+&lt;div class=&quot;panel&quot;&gt;
+  &lt;div class=&quot;panel-header&quot;&gt;
+    &lt;span class=&quot;panel-title&quot;&gt;RFQ Intake · Multi-Format Dropzone&lt;/span&gt;
+    &lt;div style=&quot;display:flex;gap:8px;align-items:center;&quot;&gt;
+      &lt;button class=&quot;btn&quot;&gt;Load Sample RFQ ▾&lt;/button&gt;
+      &lt;button class=&quot;btn btn-primary&quot;&gt;Run Quotation Agent&lt;/button&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;panel-body&quot;&gt;
+    &lt;div class=&quot;intake-grid&quot;&gt;
+      &lt;textarea class=&quot;intake-textarea&quot;&gt;Subject: RFQ-2026-118 - CNC parts, delivery in 6 weeks to Shah Alam plant. Please quote 5 parts (Excel + PPTX + Rev B drawing attached). Can you offer 15% off as a new customer?&lt;/textarea&gt;
+      &lt;div class=&quot;dropzone&quot;&gt;
+        &lt;div class=&quot;file-chips&quot;&gt;
+          &lt;span class=&quot;file-chip&quot;&gt;rfq_email.txt&lt;/span&gt;
+          &lt;span class=&quot;file-chip&quot;&gt;part_list.xlsx&lt;/span&gt;
+          &lt;span class=&quot;file-chip&quot;&gt;part_spec.pptx&lt;/span&gt;
+          &lt;span class=&quot;file-chip&quot;&gt;drawing_CVR-310_RevB.pdf&lt;/span&gt;
+        &lt;/div&gt;
+        &lt;div style=&quot;font-size:11px;color:var(--ink-muted);&quot;&gt;Drop .txt, .xlsx, .pptx, or .pdf · Structured tables parsed at 0 tokens&lt;/div&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+
+        
+&lt;div class=&quot;kpi-strip&quot;&gt;
+  &lt;div class=&quot;kpi-cell&quot;&gt;
+    &lt;div class=&quot;kpi-label&quot;&gt;Quotation Ref&lt;/div&gt;
+    &lt;div class=&quot;kpi-value mono&quot;&gt;QT-2026-118&lt;/div&gt;
+    &lt;div class=&quot;kpi-sub&quot;&gt;Revision R1 · Valid 30 days&lt;/div&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;kpi-cell&quot;&gt;
+    &lt;div class=&quot;kpi-label&quot;&gt;Quoted Grand Total&lt;/div&gt;
+    &lt;div class=&quot;kpi-value num&quot;&gt;MYR 74,684.00&lt;/div&gt;
+    &lt;div class=&quot;kpi-sub&quot;&gt;Excl. 2 held lines · 25% target GM&lt;/div&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;kpi-cell&quot;&gt;
+    &lt;div class=&quot;kpi-label&quot;&gt;Line Coverage&lt;/div&gt;
+    &lt;div class=&quot;kpi-value num&quot;&gt;3 Quoted / 2 Hold&lt;/div&gt;
+    &lt;div class=&quot;kpi-sub&quot;&gt;1 cross-file conflict flagged&lt;/div&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;kpi-cell&quot;&gt;
+    &lt;div class=&quot;kpi-label&quot;&gt;Approval Gate&lt;/div&gt;
+    &lt;div style=&quot;margin-top:4px;&quot;&gt;&lt;span class=&quot;badge badge-warning&quot;&gt;PENDING_SALES_MANAGER&lt;/span&gt;&lt;/div&gt;
+    &lt;div class=&quot;kpi-sub&quot;&gt;15% discount &amp;amp; &amp;ge; MYR 50k&lt;/div&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+
+        
+&lt;div class=&quot;panel&quot;&gt;
+  &lt;div class=&quot;panel-header&quot;&gt;
+    &lt;span class=&quot;panel-title&quot;&gt;Deterministic Quotation Breakdown (MYR)&lt;/span&gt;
+    &lt;div style=&quot;display:flex;gap:6px;&quot;&gt;
+      &lt;span class=&quot;badge badge-neutral&quot;&gt;Gateway Tool: price_canonical_rfq&lt;/span&gt;
+      &lt;button class=&quot;btn&quot;&gt;Download PDF&lt;/button&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+  &lt;table class=&quot;data-table&quot;&gt;
+    &lt;thead&gt;
+      &lt;tr&gt;
+        &lt;th&gt;Line&lt;/th&gt;&lt;th&gt;Part &amp;amp; Spec&lt;/th&gt;&lt;th&gt;Material&lt;/th&gt;&lt;th class=&quot;align-right&quot;&gt;Qty&lt;/th&gt;
+        &lt;th class=&quot;align-right&quot;&gt;Unit Cost&lt;/th&gt;&lt;th class=&quot;align-right&quot;&gt;Disc.&lt;/th&gt;
+        &lt;th class=&quot;align-right&quot;&gt;Unit Price&lt;/th&gt;&lt;th class=&quot;align-right&quot;&gt;Line Total&lt;/th&gt;&lt;th&gt;Status&lt;/th&gt;
+      &lt;/tr&gt;
+    &lt;/thead&gt;
+    &lt;tbody&gt;
+      &lt;tr class=&quot;row-selected&quot;&gt;
+        &lt;td class=&quot;num&quot;&gt;1&lt;/td&gt;
+        &lt;td&gt;&lt;strong&gt;BRK-100&lt;/strong&gt; · Mounting bracket (Anodise)&lt;/td&gt;
+        &lt;td class=&quot;mono&quot;&gt;AL6061&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;500&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;21.20&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;5%&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;26.86&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;&lt;strong&gt;13,430.00&lt;/strong&gt;&lt;/td&gt;
+        &lt;td&gt;&lt;span class=&quot;badge badge-success&quot;&gt;QUOTED&lt;/span&gt;&lt;/td&gt;
+      &lt;/tr&gt;
+      &lt;tr&gt;
+        &lt;td class=&quot;num&quot;&gt;2&lt;/td&gt;
+        &lt;td&gt;&lt;strong&gt;SHF-220&lt;/strong&gt; · Drive shaft &amp;Oslash;20x150&lt;/td&gt;
+        &lt;td class=&quot;mono&quot;&gt;SS304&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;200&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;40.89&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;0%&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;54.52&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;&lt;strong&gt;10,904.00&lt;/strong&gt;&lt;/td&gt;
+        &lt;td&gt;&lt;span class=&quot;badge badge-success&quot;&gt;QUOTED&lt;/span&gt;&lt;/td&gt;
+      &lt;/tr&gt;
+      &lt;tr&gt;
+        &lt;td class=&quot;num&quot;&gt;3&lt;/td&gt;
+        &lt;td&gt;&lt;strong&gt;CVR-310&lt;/strong&gt; · Pump cover (Clear anodise)&lt;/td&gt;
+        &lt;td class=&quot;mono&quot;&gt;AL6061&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;1,000&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;41.05&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;8%&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;50.35&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;&lt;strong&gt;50,350.00&lt;/strong&gt;&lt;/td&gt;
+        &lt;td&gt;&lt;span class=&quot;badge badge-warning&quot;&gt;CONFLICT&lt;/span&gt;&lt;/td&gt;
+      &lt;/tr&gt;
+      &lt;tr class=&quot;row-hold&quot;&gt;
+        &lt;td class=&quot;num&quot;&gt;4&lt;/td&gt;
+        &lt;td&gt;&lt;strong&gt;SPC-050&lt;/strong&gt; · Spacer&lt;/td&gt;
+        &lt;td class=&quot;mono&quot;&gt;SS304&lt;/td&gt;
+        &lt;td class=&quot;align-right mono&quot;&gt;TBC&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;—&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;—&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;—&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;—&lt;/td&gt;
+        &lt;td&gt;&lt;span class=&quot;badge badge-danger&quot;&gt;ON_HOLD&lt;/span&gt;&lt;/td&gt;
+      &lt;/tr&gt;
+      &lt;tr class=&quot;row-hold&quot;&gt;
+        &lt;td class=&quot;num&quot;&gt;5&lt;/td&gt;
+        &lt;td&gt;&lt;strong&gt;HSG-400&lt;/strong&gt; · Valve housing (&amp;plusmn;0.005 mm)&lt;/td&gt;
+        &lt;td class=&quot;mono&quot;&gt;Ti Gr5&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;50&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;—&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;—&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;—&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;—&lt;/td&gt;
+        &lt;td&gt;&lt;span class=&quot;badge badge-danger&quot;&gt;ON_HOLD&lt;/span&gt;&lt;/td&gt;
+      &lt;/tr&gt;
+    &lt;/tbody&gt;
+  &lt;/table&gt;
+  &lt;div class=&quot;trace-drawer&quot;&gt;
+    Rule Trace [Line 1 · BRK-100]: AL6061 (MYR 18.00/kg) &amp;times; 0.40 kg = 7.20 · CNC 3-axis (2.00/min) &amp;times; 6 min = 12.00 · Anodise = 1.50 · Setup 250/500 = 0.50 &amp;rarr; Cost 21.20 / 0.75 = 28.27 &amp;rarr; 5% tier = 26.86 &amp;times; 500 = MYR 13,430.00
+  &lt;/div&gt;
+&lt;/div&gt;
+
+        &lt;div class=&quot;flag-list&quot;&gt;
+          
+&lt;div class=&quot;flag-card sev-high&quot;&gt;
+  &lt;div class=&quot;flag-meta&quot;&gt;
+    &lt;span class=&quot;badge badge-danger&quot;&gt;HIGH · DATA_CONFLICT&lt;/span&gt;
+    &lt;span class=&quot;badge badge-neutral&quot;&gt;Owner: Estimator&lt;/span&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;flag-title&quot;&gt;CVR-310: Cross-file quantity conflict (1,000 vs 800 pcs)&lt;/div&gt;
+  &lt;div class=&quot;flag-desc&quot;&gt;Commercial RFQ states 1,000 pcs (8% tier); Rev B drawing specifies 800 pcs (MYR 52.07/unit, MYR 41,656.00).&lt;/div&gt;
+  &lt;div class=&quot;flag-action&quot;&gt;Action: Confirm authoritative quantity with buyer before PO release.&lt;/div&gt;
+&lt;/div&gt;
+
+          &lt;div class=&quot;flag-card sev-high&quot;&gt;
+            &lt;div class=&quot;flag-meta&quot;&gt;
+              &lt;span class=&quot;badge badge-danger&quot;&gt;HIGH · DISCOUNT_APPROVAL&lt;/span&gt;
+              &lt;span class=&quot;badge badge-neutral&quot;&gt;Owner: Sales Manager&lt;/span&gt;
+            &lt;/div&gt;
+            &lt;div class=&quot;flag-title&quot;&gt;Non-standard 15% discount requested (cap 8%)&lt;/div&gt;
+            &lt;div class=&quot;flag-desc&quot;&gt;PDF issued at standard tiers (MYR 74,684). Flat 15% compresses gross margin from 19.9% to 11.8%.&lt;/div&gt;
+            &lt;div class=&quot;flag-action&quot;&gt;Action: Approve, counter-offer (e.g. 10%), or decline in chat.&lt;/div&gt;
+          &lt;/div&gt;
+        &lt;/div&gt;
+      &lt;/main&gt;
+      &lt;aside class=&quot;chat-rail&quot;&gt;
+        &lt;div class=&quot;chat-header&quot;&gt;
+          &lt;div&gt;
+            &lt;div class=&quot;panel-title&quot;&gt;Agent Follow-Up Chat&lt;/div&gt;
+            &lt;div style=&quot;font-size:11px;color:var(--ink-muted);&quot;&gt;Clarifications · Overrides · Approvals&lt;/div&gt;
+          &lt;/div&gt;
+          &lt;span class=&quot;badge badge-primary&quot;&gt;Live&lt;/span&gt;
+        &lt;/div&gt;
+        &lt;div class=&quot;chat-messages&quot;&gt;
+          &lt;div class=&quot;msg msg-agent&quot;&gt;
+            Generated &lt;strong&gt;QT-2026-118&lt;/strong&gt; (MYR 74,684.00). 2 lines are on hold (&lt;code&gt;SPC-050&lt;/code&gt;, &lt;code&gt;HSG-400&lt;/code&gt;), &lt;code&gt;CVR-310&lt;/code&gt; has a quantity conflict, and 15% discount awaits Sales Manager sign-off.
+          &lt;/div&gt;
+          &lt;div class=&quot;msg msg-user&quot;&gt;Buyer confirmed SPC-050 qty is 300 pcs and CVR-310 should proceed at 800 pcs.&lt;/div&gt;
+          &lt;div class=&quot;msg msg-agent&quot;&gt;
+            Repriced via Gateway tool and saved &lt;strong&gt;QT-2026-118-R2&lt;/strong&gt;.
+            &lt;div class=&quot;delta-pill&quot;&gt;&lt;span&gt;New Total&lt;/span&gt;&lt;span&gt;&lt;strong&gt;MYR 68,240.00&lt;/strong&gt;&lt;/span&gt;&lt;/div&gt;
+          &lt;/div&gt;
+        &lt;/div&gt;
+        &lt;div class=&quot;chat-chips&quot;&gt;
+          &lt;button class=&quot;chip-btn&quot;&gt;Buyer: SPC-050 = 300 pcs, CVR-310 = 800 pcs&lt;/button&gt;
+          &lt;button class=&quot;chip-btn&quot;&gt;Manager: Approve 10% counter-offer&lt;/button&gt;
+          &lt;button class=&quot;chip-btn&quot;&gt;Engineer: Quote HSG-400 @ MYR 320/unit&lt;/button&gt;
+        &lt;/div&gt;
+        &lt;div class=&quot;chat-input-bar&quot;&gt;
+          &lt;input class=&quot;chat-input&quot; placeholder=&quot;Reply as buyer, engineer, or manager…&quot; /&gt;
+          &lt;button class=&quot;btn btn-primary&quot;&gt;Send&lt;/button&gt;
+        &lt;/div&gt;
+      &lt;/aside&gt;
+    &lt;/div&gt;
+    
+  &lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;&lt;/html&gt;"></iframe></div></div></section>
+<section class="page" data-route="/copy"><h1>文案规范</h1><ul><li>All currency amounts use explicit MYR prefix and 2 decimal places with tabular-nums alignment.</li><li>Every price or hold badge must pair with a deterministic rule_trace or explicit hold_reason—never vague AI disclaimers.</li><li>Primary workbench copy speaks to CNC estimators (Quotation Ref, Unit Cost, Gross Margin, Approval Gate), keeping sample loaders secondary.</li><li>Follow-up chat responses always state concrete actions taken and before/after Grand Total delta.</li></ul></section>
+<section class="page" data-route="/c/rfq-intake-bar"><h1>RfqIntakeBar · Multi-Format Dropzone<span class="chip">来源：shadcn/ui</span></h1><h2>变体与状态</h2><div class="states wide"><div class="state"><h4>default</h4><iframe class="" loading="lazy" srcdoc="&lt;!doctype html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;/head&gt;&lt;body&gt;&lt;div class=&quot;panel&quot;&gt;
+  &lt;div class=&quot;panel-header&quot;&gt;
+    &lt;span class=&quot;panel-title&quot;&gt;RFQ Intake · Multi-Format Dropzone&lt;/span&gt;
+    &lt;div style=&quot;display:flex;gap:8px;align-items:center;&quot;&gt;
+      &lt;button class=&quot;btn&quot;&gt;Load Sample RFQ ▾&lt;/button&gt;
+      &lt;button class=&quot;btn btn-primary&quot;&gt;Run Quotation Agent&lt;/button&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;panel-body&quot;&gt;
+    &lt;div class=&quot;intake-grid&quot;&gt;
+      &lt;textarea class=&quot;intake-textarea&quot;&gt;Subject: RFQ-2026-118 - CNC parts, delivery in 6 weeks to Shah Alam plant. Please quote 5 parts (Excel + PPTX + Rev B drawing attached). Can you offer 15% off as a new customer?&lt;/textarea&gt;
+      &lt;div class=&quot;dropzone&quot;&gt;
+        &lt;div class=&quot;file-chips&quot;&gt;
+          &lt;span class=&quot;file-chip&quot;&gt;rfq_email.txt&lt;/span&gt;
+          &lt;span class=&quot;file-chip&quot;&gt;part_list.xlsx&lt;/span&gt;
+          &lt;span class=&quot;file-chip&quot;&gt;part_spec.pptx&lt;/span&gt;
+          &lt;span class=&quot;file-chip&quot;&gt;drawing_CVR-310_RevB.pdf&lt;/span&gt;
+        &lt;/div&gt;
+        &lt;div style=&quot;font-size:11px;color:var(--ink-muted);&quot;&gt;Drop .txt, .xlsx, .pptx, or .pdf · Structured tables parsed at 0 tokens&lt;/div&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;&lt;/html&gt;"></iframe></div><div class="state"><h4>hover-focus</h4><iframe class="" loading="lazy" srcdoc="&lt;!doctype html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;/head&gt;&lt;body&gt;&lt;div class=&quot;panel&quot;&gt;
+  &lt;div class=&quot;panel-header&quot;&gt;
+    &lt;span class=&quot;panel-title&quot;&gt;RFQ Intake · Multi-Format Dropzone&lt;/span&gt;
+    &lt;div style=&quot;display:flex;gap:8px;align-items:center;&quot;&gt;
+      &lt;button class=&quot;btn&quot;&gt;Load Sample RFQ ▾&lt;/button&gt;
+      &lt;button class=&quot;btn btn-primary focus-ring&quot;&gt;Run Quotation Agent&lt;/button&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;panel-body&quot;&gt;
+    &lt;div class=&quot;intake-grid&quot;&gt;
+      &lt;textarea class=&quot;intake-textarea&quot;&gt;Subject: RFQ-2026-118 - CNC parts, delivery in 6 weeks to Shah Alam plant. Please quote 5 parts (Excel + PPTX + Rev B drawing attached). Can you offer 15% off as a new customer?&lt;/textarea&gt;
+      &lt;div class=&quot;dropzone&quot;&gt;
+        &lt;div class=&quot;file-chips&quot;&gt;
+          &lt;span class=&quot;file-chip&quot;&gt;rfq_email.txt&lt;/span&gt;
+          &lt;span class=&quot;file-chip&quot;&gt;part_list.xlsx&lt;/span&gt;
+          &lt;span class=&quot;file-chip&quot;&gt;part_spec.pptx&lt;/span&gt;
+          &lt;span class=&quot;file-chip&quot;&gt;drawing_CVR-310_RevB.pdf&lt;/span&gt;
+        &lt;/div&gt;
+        &lt;div style=&quot;font-size:11px;color:var(--ink-muted);&quot;&gt;Drop .txt, .xlsx, .pptx, or .pdf · Structured tables parsed at 0 tokens&lt;/div&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;&lt;/html&gt;"></iframe></div><div class="state"><h4>loading</h4><iframe class="" loading="lazy" srcdoc="&lt;!doctype html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;/head&gt;&lt;body&gt;&lt;div class=&quot;panel&quot;&gt;
+  &lt;div class=&quot;panel-header&quot;&gt;
+    &lt;span class=&quot;panel-title&quot;&gt;RFQ Intake · Extracting &amp;amp; Pricing via Gateway…&lt;/span&gt;
+    &lt;button class=&quot;btn btn-primary is-disabled&quot; disabled&gt;Running (pi-runtime)…&lt;/button&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;panel-body&quot; style=&quot;display:flex;flex-direction:column;gap:8px;&quot;&gt;
+    &lt;div class=&quot;skeleton&quot; style=&quot;width:72%;&quot;&gt;&lt;/div&gt;
+    &lt;div class=&quot;skeleton&quot; style=&quot;width:48%;&quot;&gt;&lt;/div&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;&lt;/html&gt;"></iframe></div><div class="state"><h4>empty</h4><iframe class="" loading="lazy" srcdoc="&lt;!doctype html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;/head&gt;&lt;body&gt;&lt;div class=&quot;panel&quot;&gt;
+  &lt;div class=&quot;panel-header&quot;&gt;
+    &lt;span class=&quot;panel-title&quot;&gt;RFQ Intake · Multi-Format Dropzone&lt;/span&gt;
+    &lt;button class=&quot;btn&quot;&gt;Load Sample RFQ ▾&lt;/button&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;panel-body&quot;&gt;
+    &lt;div class=&quot;empty-box&quot;&gt;Paste a buyer email or drop Excel / PowerPoint / PDF drawings to start a deterministic quotation.&lt;/div&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;&lt;/html&gt;"></iframe></div><div class="state"><h4>error</h4><iframe class="" loading="lazy" srcdoc="&lt;!doctype html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;/head&gt;&lt;body&gt;&lt;div class=&quot;panel&quot;&gt;
+  &lt;div class=&quot;panel-header&quot;&gt;&lt;span class=&quot;panel-title&quot;&gt;RFQ Intake&lt;/span&gt;&lt;/div&gt;
+  &lt;div class=&quot;panel-body&quot;&gt;
+    &lt;div class=&quot;error-banner&quot;&gt;Unsupported file format: shop_floor_scan.png. Upload .txt, .xlsx, .pptx, or text-layer .pdf.&lt;/div&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;&lt;/html&gt;"></iframe></div><div class="state"><h4>disabled</h4><iframe class="" loading="lazy" srcdoc="&lt;!doctype html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;/head&gt;&lt;body&gt;&lt;div class=&quot;panel&quot;&gt;
+  &lt;div class=&quot;panel-header&quot;&gt;
+    &lt;span class=&quot;panel-title&quot;&gt;RFQ Intake · Multi-Format Dropzone&lt;/span&gt;
+    &lt;div style=&quot;display:flex;gap:8px;align-items:center;&quot;&gt;
+      &lt;button class=&quot;btn&quot;&gt;Load Sample RFQ ▾&lt;/button&gt;
+      &lt;button class=&quot;btn btn-primary is-disabled&quot; disabled&gt;Run Quotation Agent&lt;/button&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;panel-body&quot;&gt;
+    &lt;div class=&quot;intake-grid&quot;&gt;
+      &lt;textarea class=&quot;intake-textarea&quot;&gt;Subject: RFQ-2026-118 - CNC parts, delivery in 6 weeks to Shah Alam plant. Please quote 5 parts (Excel + PPTX + Rev B drawing attached). Can you offer 15% off as a new customer?&lt;/textarea&gt;
+      &lt;div class=&quot;dropzone&quot;&gt;
+        &lt;div class=&quot;file-chips&quot;&gt;
+          &lt;span class=&quot;file-chip&quot;&gt;rfq_email.txt&lt;/span&gt;
+          &lt;span class=&quot;file-chip&quot;&gt;part_list.xlsx&lt;/span&gt;
+          &lt;span class=&quot;file-chip&quot;&gt;part_spec.pptx&lt;/span&gt;
+          &lt;span class=&quot;file-chip&quot;&gt;drawing_CVR-310_RevB.pdf&lt;/span&gt;
+        &lt;/div&gt;
+        &lt;div style=&quot;font-size:11px;color:var(--ink-muted);&quot;&gt;Drop .txt, .xlsx, .pptx, or .pdf · Structured tables parsed at 0 tokens&lt;/div&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;&lt;/html&gt;"></iframe></div><div class="state"><h4>selected</h4><div class="skip">不适用：Form container is not a selectable list item.</div></div><div class="state"><h4>dark</h4><iframe class="" loading="lazy" srcdoc="&lt;!doctype html&gt;&lt;html data-theme=&quot;dark&quot;&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;/head&gt;&lt;body data-theme=&quot;dark&quot;&gt;&lt;div class=&quot;panel&quot;&gt;
+  &lt;div class=&quot;panel-header&quot;&gt;
+    &lt;span class=&quot;panel-title&quot;&gt;RFQ Intake · Multi-Format Dropzone&lt;/span&gt;
+    &lt;div style=&quot;display:flex;gap:8px;align-items:center;&quot;&gt;
+      &lt;button class=&quot;btn&quot;&gt;Load Sample RFQ ▾&lt;/button&gt;
+      &lt;button class=&quot;btn btn-primary&quot;&gt;Run Quotation Agent&lt;/button&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;panel-body&quot;&gt;
+    &lt;div class=&quot;intake-grid&quot;&gt;
+      &lt;textarea class=&quot;intake-textarea&quot;&gt;Subject: RFQ-2026-118 - CNC parts, delivery in 6 weeks to Shah Alam plant. Please quote 5 parts (Excel + PPTX + Rev B drawing attached). Can you offer 15% off as a new customer?&lt;/textarea&gt;
+      &lt;div class=&quot;dropzone&quot;&gt;
+        &lt;div class=&quot;file-chips&quot;&gt;
+          &lt;span class=&quot;file-chip&quot;&gt;rfq_email.txt&lt;/span&gt;
+          &lt;span class=&quot;file-chip&quot;&gt;part_list.xlsx&lt;/span&gt;
+          &lt;span class=&quot;file-chip&quot;&gt;part_spec.pptx&lt;/span&gt;
+          &lt;span class=&quot;file-chip&quot;&gt;drawing_CVR-310_RevB.pdf&lt;/span&gt;
+        &lt;/div&gt;
+        &lt;div style=&quot;font-size:11px;color:var(--ink-muted);&quot;&gt;Drop .txt, .xlsx, .pptx, or .pdf · Structured tables parsed at 0 tokens&lt;/div&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;&lt;/html&gt;"></iframe></div></div><h2>Interface</h2><pre>interface RfqIntakeBarProps { emailText: string; files: File[]; loading: boolean; onRun: () =&gt; void; onLoadSample: (preset: &#x27;full&#x27; | &#x27;email&#x27; | &#x27;docs&#x27;) =&gt; void; }</pre><table><tr><th>属性</th><th>说明</th><th>类型</th><th>默认值</th></tr></table></section>
+<section class="page" data-route="/c/kpi-strip"><h1>KpiStrip · Quote Summary Bar<span class="chip">来源：Shadcn Admin</span></h1><h2>变体与状态</h2><div class="states wide"><div class="state"><h4>default</h4><iframe class="" loading="lazy" srcdoc="&lt;!doctype html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;/head&gt;&lt;body&gt;&lt;div class=&quot;kpi-strip&quot;&gt;
+  &lt;div class=&quot;kpi-cell&quot;&gt;
+    &lt;div class=&quot;kpi-label&quot;&gt;Quotation Ref&lt;/div&gt;
+    &lt;div class=&quot;kpi-value mono&quot;&gt;QT-2026-118&lt;/div&gt;
+    &lt;div class=&quot;kpi-sub&quot;&gt;Revision R1 · Valid 30 days&lt;/div&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;kpi-cell&quot;&gt;
+    &lt;div class=&quot;kpi-label&quot;&gt;Quoted Grand Total&lt;/div&gt;
+    &lt;div class=&quot;kpi-value num&quot;&gt;MYR 74,684.00&lt;/div&gt;
+    &lt;div class=&quot;kpi-sub&quot;&gt;Excl. 2 held lines · 25% target GM&lt;/div&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;kpi-cell&quot;&gt;
+    &lt;div class=&quot;kpi-label&quot;&gt;Line Coverage&lt;/div&gt;
+    &lt;div class=&quot;kpi-value num&quot;&gt;3 Quoted / 2 Hold&lt;/div&gt;
+    &lt;div class=&quot;kpi-sub&quot;&gt;1 cross-file conflict flagged&lt;/div&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;kpi-cell&quot;&gt;
+    &lt;div class=&quot;kpi-label&quot;&gt;Approval Gate&lt;/div&gt;
+    &lt;div style=&quot;margin-top:4px;&quot;&gt;&lt;span class=&quot;badge badge-warning&quot;&gt;PENDING_SALES_MANAGER&lt;/span&gt;&lt;/div&gt;
+    &lt;div class=&quot;kpi-sub&quot;&gt;15% discount &amp;amp; &amp;ge; MYR 50k&lt;/div&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;&lt;/html&gt;"></iframe></div><div class="state"><h4>hover-focus</h4><div class="skip">不适用：Read-only summary strip with no focusable controls.</div></div><div class="state"><h4>loading</h4><iframe class="" loading="lazy" srcdoc="&lt;!doctype html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;/head&gt;&lt;body&gt;&lt;div class=&quot;kpi-strip&quot;&gt;
+  &lt;div class=&quot;kpi-cell&quot;&gt;&lt;div class=&quot;kpi-label&quot;&gt;Quotation Ref&lt;/div&gt;&lt;div class=&quot;skeleton&quot; style=&quot;width:70%;&quot;&gt;&lt;/div&gt;&lt;/div&gt;
+  &lt;div class=&quot;kpi-cell&quot;&gt;&lt;div class=&quot;kpi-label&quot;&gt;Quoted Grand Total&lt;/div&gt;&lt;div class=&quot;skeleton&quot; style=&quot;width:80%;&quot;&gt;&lt;/div&gt;&lt;/div&gt;
+  &lt;div class=&quot;kpi-cell&quot;&gt;&lt;div class=&quot;kpi-label&quot;&gt;Line Coverage&lt;/div&gt;&lt;div class=&quot;skeleton&quot; style=&quot;width:65%;&quot;&gt;&lt;/div&gt;&lt;/div&gt;
+  &lt;div class=&quot;kpi-cell&quot;&gt;&lt;div class=&quot;kpi-label&quot;&gt;Approval Gate&lt;/div&gt;&lt;div class=&quot;skeleton&quot; style=&quot;width:75%;&quot;&gt;&lt;/div&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;&lt;/html&gt;"></iframe></div><div class="state"><h4>empty</h4><div class="skip">不适用：Hidden until an RFQ run completes.</div></div><div class="state"><h4>error</h4><div class="skip">不适用：Errors render in RfqIntakeBar rather than KPI cells.</div></div><div class="state"><h4>disabled</h4><div class="skip">不适用：Display-only component.</div></div><div class="state"><h4>selected</h4><iframe class="" loading="lazy" srcdoc="&lt;!doctype html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;/head&gt;&lt;body&gt;&lt;div class=&quot;kpi-strip&quot;&gt;
+  &lt;div class=&quot;kpi-cell&quot;&gt;
+    &lt;div class=&quot;kpi-label&quot;&gt;Quotation Ref&lt;/div&gt;
+    &lt;div class=&quot;kpi-value mono&quot;&gt;QT-2026-118-R2&lt;/div&gt;
+    &lt;div class=&quot;kpi-sub&quot;&gt;Revision R2 · Updated via Chat · Valid 30 days&lt;/div&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;kpi-cell&quot;&gt;
+    &lt;div class=&quot;kpi-label&quot;&gt;Quoted Grand Total&lt;/div&gt;
+    &lt;div class=&quot;kpi-value num&quot;&gt;MYR 68,240.00&lt;/div&gt;
+    &lt;div class=&quot;kpi-sub&quot;&gt;Excl. 2 held lines · 25% target GM&lt;/div&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;kpi-cell&quot;&gt;
+    &lt;div class=&quot;kpi-label&quot;&gt;Line Coverage&lt;/div&gt;
+    &lt;div class=&quot;kpi-value num&quot;&gt;3 Quoted / 2 Hold&lt;/div&gt;
+    &lt;div class=&quot;kpi-sub&quot;&gt;1 cross-file conflict flagged&lt;/div&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;kpi-cell&quot;&gt;
+    &lt;div class=&quot;kpi-label&quot;&gt;Approval Gate&lt;/div&gt;
+    &lt;div style=&quot;margin-top:4px;&quot;&gt;&lt;span class=&quot;badge badge-success&quot;&gt;APPROVED_R2&lt;/span&gt;&lt;/div&gt;
+    &lt;div class=&quot;kpi-sub&quot;&gt;15% discount &amp;amp; &amp;ge; MYR 50k&lt;/div&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;&lt;/html&gt;"></iframe></div><div class="state"><h4>dark</h4><iframe class="" loading="lazy" srcdoc="&lt;!doctype html&gt;&lt;html data-theme=&quot;dark&quot;&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;/head&gt;&lt;body data-theme=&quot;dark&quot;&gt;&lt;div class=&quot;kpi-strip&quot;&gt;
+  &lt;div class=&quot;kpi-cell&quot;&gt;
+    &lt;div class=&quot;kpi-label&quot;&gt;Quotation Ref&lt;/div&gt;
+    &lt;div class=&quot;kpi-value mono&quot;&gt;QT-2026-118&lt;/div&gt;
+    &lt;div class=&quot;kpi-sub&quot;&gt;Revision R1 · Valid 30 days&lt;/div&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;kpi-cell&quot;&gt;
+    &lt;div class=&quot;kpi-label&quot;&gt;Quoted Grand Total&lt;/div&gt;
+    &lt;div class=&quot;kpi-value num&quot;&gt;MYR 74,684.00&lt;/div&gt;
+    &lt;div class=&quot;kpi-sub&quot;&gt;Excl. 2 held lines · 25% target GM&lt;/div&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;kpi-cell&quot;&gt;
+    &lt;div class=&quot;kpi-label&quot;&gt;Line Coverage&lt;/div&gt;
+    &lt;div class=&quot;kpi-value num&quot;&gt;3 Quoted / 2 Hold&lt;/div&gt;
+    &lt;div class=&quot;kpi-sub&quot;&gt;1 cross-file conflict flagged&lt;/div&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;kpi-cell&quot;&gt;
+    &lt;div class=&quot;kpi-label&quot;&gt;Approval Gate&lt;/div&gt;
+    &lt;div style=&quot;margin-top:4px;&quot;&gt;&lt;span class=&quot;badge badge-warning&quot;&gt;PENDING_SALES_MANAGER&lt;/span&gt;&lt;/div&gt;
+    &lt;div class=&quot;kpi-sub&quot;&gt;15% discount &amp;amp; &amp;ge; MYR 50k&lt;/div&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;&lt;/html&gt;"></iframe></div></div><h2>Interface</h2><pre>interface KpiStripProps { quoteNo: string; revision: number; grandTotalMyr: number; quotedCount: number; holdCount: number; approvalStatus: ApprovalStatus; }</pre><table><tr><th>属性</th><th>说明</th><th>类型</th><th>默认值</th></tr></table></section>
+<section class="page" data-route="/c/quotation-table"><h1>QuotationTable · Auditable Line Items<span class="chip">来源：shadcn/ui</span></h1><h2>变体与状态</h2><div class="states wide"><div class="state"><h4>default</h4><iframe class="" loading="lazy" srcdoc="&lt;!doctype html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;/head&gt;&lt;body&gt;&lt;div class=&quot;panel&quot;&gt;
+  &lt;div class=&quot;panel-header&quot;&gt;
+    &lt;span class=&quot;panel-title&quot;&gt;Deterministic Quotation Breakdown (MYR)&lt;/span&gt;
+    &lt;div style=&quot;display:flex;gap:6px;&quot;&gt;
+      &lt;span class=&quot;badge badge-neutral&quot;&gt;Gateway Tool: price_canonical_rfq&lt;/span&gt;
+      &lt;button class=&quot;btn&quot;&gt;Download PDF&lt;/button&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+  &lt;table class=&quot;data-table&quot;&gt;
+    &lt;thead&gt;
+      &lt;tr&gt;
+        &lt;th&gt;Line&lt;/th&gt;&lt;th&gt;Part &amp;amp; Spec&lt;/th&gt;&lt;th&gt;Material&lt;/th&gt;&lt;th class=&quot;align-right&quot;&gt;Qty&lt;/th&gt;
+        &lt;th class=&quot;align-right&quot;&gt;Unit Cost&lt;/th&gt;&lt;th class=&quot;align-right&quot;&gt;Disc.&lt;/th&gt;
+        &lt;th class=&quot;align-right&quot;&gt;Unit Price&lt;/th&gt;&lt;th class=&quot;align-right&quot;&gt;Line Total&lt;/th&gt;&lt;th&gt;Status&lt;/th&gt;
+      &lt;/tr&gt;
+    &lt;/thead&gt;
+    &lt;tbody&gt;
+      &lt;tr class=&quot;row-selected&quot;&gt;
+        &lt;td class=&quot;num&quot;&gt;1&lt;/td&gt;
+        &lt;td&gt;&lt;strong&gt;BRK-100&lt;/strong&gt; · Mounting bracket (Anodise)&lt;/td&gt;
+        &lt;td class=&quot;mono&quot;&gt;AL6061&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;500&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;21.20&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;5%&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;26.86&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;&lt;strong&gt;13,430.00&lt;/strong&gt;&lt;/td&gt;
+        &lt;td&gt;&lt;span class=&quot;badge badge-success&quot;&gt;QUOTED&lt;/span&gt;&lt;/td&gt;
+      &lt;/tr&gt;
+      &lt;tr&gt;
+        &lt;td class=&quot;num&quot;&gt;2&lt;/td&gt;
+        &lt;td&gt;&lt;strong&gt;SHF-220&lt;/strong&gt; · Drive shaft &amp;Oslash;20x150&lt;/td&gt;
+        &lt;td class=&quot;mono&quot;&gt;SS304&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;200&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;40.89&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;0%&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;54.52&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;&lt;strong&gt;10,904.00&lt;/strong&gt;&lt;/td&gt;
+        &lt;td&gt;&lt;span class=&quot;badge badge-success&quot;&gt;QUOTED&lt;/span&gt;&lt;/td&gt;
+      &lt;/tr&gt;
+      &lt;tr&gt;
+        &lt;td class=&quot;num&quot;&gt;3&lt;/td&gt;
+        &lt;td&gt;&lt;strong&gt;CVR-310&lt;/strong&gt; · Pump cover (Clear anodise)&lt;/td&gt;
+        &lt;td class=&quot;mono&quot;&gt;AL6061&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;1,000&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;41.05&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;8%&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;50.35&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;&lt;strong&gt;50,350.00&lt;/strong&gt;&lt;/td&gt;
+        &lt;td&gt;&lt;span class=&quot;badge badge-warning&quot;&gt;CONFLICT&lt;/span&gt;&lt;/td&gt;
+      &lt;/tr&gt;
+      &lt;tr class=&quot;row-hold&quot;&gt;
+        &lt;td class=&quot;num&quot;&gt;4&lt;/td&gt;
+        &lt;td&gt;&lt;strong&gt;SPC-050&lt;/strong&gt; · Spacer&lt;/td&gt;
+        &lt;td class=&quot;mono&quot;&gt;SS304&lt;/td&gt;
+        &lt;td class=&quot;align-right mono&quot;&gt;TBC&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;—&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;—&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;—&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;—&lt;/td&gt;
+        &lt;td&gt;&lt;span class=&quot;badge badge-danger&quot;&gt;ON_HOLD&lt;/span&gt;&lt;/td&gt;
+      &lt;/tr&gt;
+      &lt;tr class=&quot;row-hold&quot;&gt;
+        &lt;td class=&quot;num&quot;&gt;5&lt;/td&gt;
+        &lt;td&gt;&lt;strong&gt;HSG-400&lt;/strong&gt; · Valve housing (&amp;plusmn;0.005 mm)&lt;/td&gt;
+        &lt;td class=&quot;mono&quot;&gt;Ti Gr5&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;50&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;—&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;—&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;—&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;—&lt;/td&gt;
+        &lt;td&gt;&lt;span class=&quot;badge badge-danger&quot;&gt;ON_HOLD&lt;/span&gt;&lt;/td&gt;
+      &lt;/tr&gt;
+    &lt;/tbody&gt;
+  &lt;/table&gt;
+  &lt;div class=&quot;trace-drawer&quot;&gt;
+    Rule Trace [Line 1 · BRK-100]: AL6061 (MYR 18.00/kg) &amp;times; 0.40 kg = 7.20 · CNC 3-axis (2.00/min) &amp;times; 6 min = 12.00 · Anodise = 1.50 · Setup 250/500 = 0.50 &amp;rarr; Cost 21.20 / 0.75 = 28.27 &amp;rarr; 5% tier = 26.86 &amp;times; 500 = MYR 13,430.00
+  &lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;&lt;/html&gt;"></iframe></div><div class="state"><h4>hover-focus</h4><div class="skip">不适用：Row hover uses subtle surface shift; active row shown in default.</div></div><div class="state"><h4>loading</h4><iframe class="" loading="lazy" srcdoc="&lt;!doctype html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;/head&gt;&lt;body&gt;&lt;div class=&quot;panel&quot;&gt;
+  &lt;div class=&quot;panel-header&quot;&gt;&lt;span class=&quot;panel-title&quot;&gt;Deterministic Quotation Breakdown (MYR)&lt;/span&gt;&lt;/div&gt;
+  &lt;div class=&quot;panel-body&quot; style=&quot;display:flex;flex-direction:column;gap:8px;&quot;&gt;
+    &lt;div class=&quot;skeleton&quot;&gt;&lt;/div&gt;&lt;div class=&quot;skeleton&quot;&gt;&lt;/div&gt;&lt;div class=&quot;skeleton&quot; style=&quot;width:82%;&quot;&gt;&lt;/div&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;&lt;/html&gt;"></iframe></div><div class="state"><h4>empty</h4><iframe class="" loading="lazy" srcdoc="&lt;!doctype html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;/head&gt;&lt;body&gt;&lt;div class=&quot;panel&quot;&gt;
+  &lt;div class=&quot;panel-header&quot;&gt;&lt;span class=&quot;panel-title&quot;&gt;Deterministic Quotation Breakdown (MYR)&lt;/span&gt;&lt;/div&gt;
+  &lt;div class=&quot;panel-body&quot;&gt;&lt;div class=&quot;empty-box&quot;&gt;No parts quoted yet. Submit an RFQ above to run deterministic pricing.&lt;/div&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;&lt;/html&gt;"></iframe></div><div class="state"><h4>error</h4><div class="skip">不适用：Pricing errors surface as ON_HOLD rows inside the table itself.</div></div><div class="state"><h4>disabled</h4><div class="skip">不适用：Table remains scrollable and readable during follow-up runs.</div></div><div class="state"><h4>selected</h4><div class="skip">不适用：Selected Line 1 with expanded rule_trace drawer is rendered in default.</div></div><div class="state"><h4>dark</h4><iframe class="" loading="lazy" srcdoc="&lt;!doctype html&gt;&lt;html data-theme=&quot;dark&quot;&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;/head&gt;&lt;body data-theme=&quot;dark&quot;&gt;&lt;div class=&quot;panel&quot;&gt;
+  &lt;div class=&quot;panel-header&quot;&gt;
+    &lt;span class=&quot;panel-title&quot;&gt;Deterministic Quotation Breakdown (MYR)&lt;/span&gt;
+    &lt;div style=&quot;display:flex;gap:6px;&quot;&gt;
+      &lt;span class=&quot;badge badge-neutral&quot;&gt;Gateway Tool: price_canonical_rfq&lt;/span&gt;
+      &lt;button class=&quot;btn&quot;&gt;Download PDF&lt;/button&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+  &lt;table class=&quot;data-table&quot;&gt;
+    &lt;thead&gt;
+      &lt;tr&gt;
+        &lt;th&gt;Line&lt;/th&gt;&lt;th&gt;Part &amp;amp; Spec&lt;/th&gt;&lt;th&gt;Material&lt;/th&gt;&lt;th class=&quot;align-right&quot;&gt;Qty&lt;/th&gt;
+        &lt;th class=&quot;align-right&quot;&gt;Unit Cost&lt;/th&gt;&lt;th class=&quot;align-right&quot;&gt;Disc.&lt;/th&gt;
+        &lt;th class=&quot;align-right&quot;&gt;Unit Price&lt;/th&gt;&lt;th class=&quot;align-right&quot;&gt;Line Total&lt;/th&gt;&lt;th&gt;Status&lt;/th&gt;
+      &lt;/tr&gt;
+    &lt;/thead&gt;
+    &lt;tbody&gt;
+      &lt;tr class=&quot;row-selected&quot;&gt;
+        &lt;td class=&quot;num&quot;&gt;1&lt;/td&gt;
+        &lt;td&gt;&lt;strong&gt;BRK-100&lt;/strong&gt; · Mounting bracket (Anodise)&lt;/td&gt;
+        &lt;td class=&quot;mono&quot;&gt;AL6061&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;500&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;21.20&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;5%&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;26.86&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;&lt;strong&gt;13,430.00&lt;/strong&gt;&lt;/td&gt;
+        &lt;td&gt;&lt;span class=&quot;badge badge-success&quot;&gt;QUOTED&lt;/span&gt;&lt;/td&gt;
+      &lt;/tr&gt;
+      &lt;tr&gt;
+        &lt;td class=&quot;num&quot;&gt;2&lt;/td&gt;
+        &lt;td&gt;&lt;strong&gt;SHF-220&lt;/strong&gt; · Drive shaft &amp;Oslash;20x150&lt;/td&gt;
+        &lt;td class=&quot;mono&quot;&gt;SS304&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;200&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;40.89&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;0%&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;54.52&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;&lt;strong&gt;10,904.00&lt;/strong&gt;&lt;/td&gt;
+        &lt;td&gt;&lt;span class=&quot;badge badge-success&quot;&gt;QUOTED&lt;/span&gt;&lt;/td&gt;
+      &lt;/tr&gt;
+      &lt;tr&gt;
+        &lt;td class=&quot;num&quot;&gt;3&lt;/td&gt;
+        &lt;td&gt;&lt;strong&gt;CVR-310&lt;/strong&gt; · Pump cover (Clear anodise)&lt;/td&gt;
+        &lt;td class=&quot;mono&quot;&gt;AL6061&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;1,000&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;41.05&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;8%&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;50.35&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;&lt;strong&gt;50,350.00&lt;/strong&gt;&lt;/td&gt;
+        &lt;td&gt;&lt;span class=&quot;badge badge-warning&quot;&gt;CONFLICT&lt;/span&gt;&lt;/td&gt;
+      &lt;/tr&gt;
+      &lt;tr class=&quot;row-hold&quot;&gt;
+        &lt;td class=&quot;num&quot;&gt;4&lt;/td&gt;
+        &lt;td&gt;&lt;strong&gt;SPC-050&lt;/strong&gt; · Spacer&lt;/td&gt;
+        &lt;td class=&quot;mono&quot;&gt;SS304&lt;/td&gt;
+        &lt;td class=&quot;align-right mono&quot;&gt;TBC&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;—&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;—&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;—&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;—&lt;/td&gt;
+        &lt;td&gt;&lt;span class=&quot;badge badge-danger&quot;&gt;ON_HOLD&lt;/span&gt;&lt;/td&gt;
+      &lt;/tr&gt;
+      &lt;tr class=&quot;row-hold&quot;&gt;
+        &lt;td class=&quot;num&quot;&gt;5&lt;/td&gt;
+        &lt;td&gt;&lt;strong&gt;HSG-400&lt;/strong&gt; · Valve housing (&amp;plusmn;0.005 mm)&lt;/td&gt;
+        &lt;td class=&quot;mono&quot;&gt;Ti Gr5&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;50&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;—&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;—&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;—&lt;/td&gt;
+        &lt;td class=&quot;align-right num&quot;&gt;—&lt;/td&gt;
+        &lt;td&gt;&lt;span class=&quot;badge badge-danger&quot;&gt;ON_HOLD&lt;/span&gt;&lt;/td&gt;
+      &lt;/tr&gt;
+    &lt;/tbody&gt;
+  &lt;/table&gt;
+  &lt;div class=&quot;trace-drawer&quot;&gt;
+    Rule Trace [Line 1 · BRK-100]: AL6061 (MYR 18.00/kg) &amp;times; 0.40 kg = 7.20 · CNC 3-axis (2.00/min) &amp;times; 6 min = 12.00 · Anodise = 1.50 · Setup 250/500 = 0.50 &amp;rarr; Cost 21.20 / 0.75 = 28.27 &amp;rarr; 5% tier = 26.86 &amp;times; 500 = MYR 13,430.00
+  &lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;&lt;/html&gt;"></iframe></div></div><h2>Interface</h2><pre>interface QuotationTableProps { lines: PricedLine[]; selectedLineNo?: number; onSelectLine: (lineNo: number) =&gt; void; onDownloadPdf: () =&gt; void; }</pre><table><tr><th>属性</th><th>说明</th><th>类型</th><th>默认值</th></tr></table></section>
+<section class="page" data-route="/c/review-flag-card"><h1>ReviewFlagCard · Human Exception Item<span class="chip">来源：shadcn/ui</span></h1><h2>变体与状态</h2><div class="states"><div class="state"><h4>default</h4><iframe class="" loading="lazy" srcdoc="&lt;!doctype html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;/head&gt;&lt;body&gt;&lt;div class=&quot;flag-card sev-high&quot;&gt;
+  &lt;div class=&quot;flag-meta&quot;&gt;
+    &lt;span class=&quot;badge badge-danger&quot;&gt;HIGH · DATA_CONFLICT&lt;/span&gt;
+    &lt;span class=&quot;badge badge-neutral&quot;&gt;Owner: Estimator&lt;/span&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;flag-title&quot;&gt;CVR-310: Cross-file quantity conflict (1,000 vs 800 pcs)&lt;/div&gt;
+  &lt;div class=&quot;flag-desc&quot;&gt;Commercial RFQ states 1,000 pcs (8% tier); Rev B drawing specifies 800 pcs (MYR 52.07/unit, MYR 41,656.00).&lt;/div&gt;
+  &lt;div class=&quot;flag-action&quot;&gt;Action: Confirm authoritative quantity with buyer before PO release.&lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;&lt;/html&gt;"></iframe></div><div class="state"><h4>hover-focus</h4><iframe class="" loading="lazy" srcdoc="&lt;!doctype html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;/head&gt;&lt;body&gt;&lt;div class=&quot;flag-card sev-high focus-ring&quot;&gt;
+  &lt;div class=&quot;flag-meta&quot;&gt;
+    &lt;span class=&quot;badge badge-danger&quot;&gt;HIGH · DATA_CONFLICT&lt;/span&gt;
+    &lt;span class=&quot;badge badge-neutral&quot;&gt;Owner: Estimator&lt;/span&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;flag-title&quot;&gt;CVR-310: Cross-file quantity conflict (1,000 vs 800 pcs)&lt;/div&gt;
+  &lt;div class=&quot;flag-desc&quot;&gt;Commercial RFQ states 1,000 pcs (8% tier); Rev B drawing specifies 800 pcs (MYR 52.07/unit, MYR 41,656.00).&lt;/div&gt;
+  &lt;div class=&quot;flag-action&quot;&gt;Action: Confirm authoritative quantity with buyer before PO release.&lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;&lt;/html&gt;"></iframe></div><div class="state"><h4>loading</h4><div class="skip">不适用：Flags render atomically once Gateway pricing returns.</div></div><div class="state"><h4>empty</h4><div class="skip">不适用：Replaced by green &#x27;No exceptions flagged&#x27; banner at list level.</div></div><div class="state"><h4>error</h4><div class="skip">不适用：Represents domain exceptions directly via severity styles.</div></div><div class="state"><h4>disabled</h4><div class="skip">不适用：Read-only audit card.</div></div><div class="state"><h4>selected</h4><iframe class="" loading="lazy" srcdoc="&lt;!doctype html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;/head&gt;&lt;body&gt;&lt;div class=&quot;flag-card sev-high selected&quot;&gt;
+  &lt;div class=&quot;flag-meta&quot;&gt;
+    &lt;span class=&quot;badge badge-danger&quot;&gt;HIGH · DATA_CONFLICT&lt;/span&gt;
+    &lt;span class=&quot;badge badge-neutral&quot;&gt;Owner: Estimator&lt;/span&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;flag-title&quot;&gt;CVR-310: Cross-file quantity conflict (1,000 vs 800 pcs)&lt;/div&gt;
+  &lt;div class=&quot;flag-desc&quot;&gt;Commercial RFQ states 1,000 pcs (8% tier); Rev B drawing specifies 800 pcs (MYR 52.07/unit, MYR 41,656.00).&lt;/div&gt;
+  &lt;div class=&quot;flag-action&quot;&gt;Action: Confirm authoritative quantity with buyer before PO release.&lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;&lt;/html&gt;"></iframe></div><div class="state"><h4>dark</h4><iframe class="" loading="lazy" srcdoc="&lt;!doctype html&gt;&lt;html data-theme=&quot;dark&quot;&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;/head&gt;&lt;body data-theme=&quot;dark&quot;&gt;&lt;div class=&quot;flag-card sev-high&quot;&gt;
+  &lt;div class=&quot;flag-meta&quot;&gt;
+    &lt;span class=&quot;badge badge-danger&quot;&gt;HIGH · DATA_CONFLICT&lt;/span&gt;
+    &lt;span class=&quot;badge badge-neutral&quot;&gt;Owner: Estimator&lt;/span&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;flag-title&quot;&gt;CVR-310: Cross-file quantity conflict (1,000 vs 800 pcs)&lt;/div&gt;
+  &lt;div class=&quot;flag-desc&quot;&gt;Commercial RFQ states 1,000 pcs (8% tier); Rev B drawing specifies 800 pcs (MYR 52.07/unit, MYR 41,656.00).&lt;/div&gt;
+  &lt;div class=&quot;flag-action&quot;&gt;Action: Confirm authoritative quantity with buyer before PO release.&lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;&lt;/html&gt;"></iframe></div></div><h2>Interface</h2><pre>interface ReviewFlagCardProps { flag: ReviewFlag; selected?: boolean; onSelect?: () =&gt; void; }</pre><table><tr><th>属性</th><th>说明</th><th>类型</th><th>默认值</th></tr></table></section>
+<section class="page" data-route="/c/agent-followup-chat"><h1>AgentFollowUpChat · Multi-Turn Tool Loop<span class="chip custom">自定义</span></h1><h2>变体与状态</h2><div class="states wide"><div class="state"><h4>default</h4><iframe class="" loading="lazy" srcdoc="&lt;!doctype html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;/head&gt;&lt;body&gt;&lt;div class=&quot;panel&quot; style=&quot;max-width:460px;&quot;&gt;
+  &lt;div class=&quot;chat-header&quot;&gt;
+    &lt;div&gt;
+      &lt;div class=&quot;panel-title&quot;&gt;Agent Follow-Up &amp;amp; Approval Loop&lt;/div&gt;
+      &lt;div style=&quot;font-size:11px;color:var(--ink-muted);&quot;&gt;Memory-backed · Reprices via Gateway Tool&lt;/div&gt;
+    &lt;/div&gt;
+    &lt;span class=&quot;badge badge-primary&quot;&gt;Rev R2&lt;/span&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;chat-messages&quot;&gt;
+    &lt;div class=&quot;msg msg-user&quot;&gt;Buyer confirmed SPC-050 qty is 300 pcs and CVR-310 should proceed at 800 pcs.&lt;/div&gt;
+    &lt;div class=&quot;msg msg-agent&quot;&gt;
+      Updated &lt;strong&gt;SPC-050&lt;/strong&gt; (300 pcs &amp;rarr; lifted ON_HOLD) and resolved &lt;strong&gt;CVR-310&lt;/strong&gt; to 800 pcs (5% tier). Repriced via Gateway tool and saved &lt;strong&gt;QT-2026-118-R2&lt;/strong&gt;.
+      &lt;div class=&quot;delta-pill&quot;&gt;&lt;span&gt;Grand Total&lt;/span&gt;&lt;span&gt;MYR 74,684 &amp;rarr; &lt;strong&gt;MYR 68,240&lt;/strong&gt;&lt;/span&gt;&lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;chat-chips&quot;&gt;
+    &lt;button class=&quot;chip-btn&quot;&gt;Manager: Approve 10% counter-offer discount&lt;/button&gt;
+    &lt;button class=&quot;chip-btn&quot;&gt;Engineer: Quote HSG-400 at MYR 320/unit&lt;/button&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;chat-input-bar&quot;&gt;
+    &lt;input class=&quot;chat-input&quot; value=&quot;Sales manager approved 10% flat discount&quot; readonly /&gt;
+    &lt;button class=&quot;btn btn-primary&quot;&gt;Send&lt;/button&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;&lt;/html&gt;"></iframe></div><div class="state"><h4>hover-focus</h4><div class="skip">不适用：Standard input focus ring shared with global token.</div></div><div class="state"><h4>loading</h4><iframe class="" loading="lazy" srcdoc="&lt;!doctype html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;/head&gt;&lt;body&gt;&lt;div class=&quot;panel&quot; style=&quot;max-width:460px;&quot;&gt;
+  &lt;div class=&quot;chat-header&quot;&gt;
+    &lt;div&gt;
+      &lt;div class=&quot;panel-title&quot;&gt;Agent Follow-Up &amp;amp; Approval Loop&lt;/div&gt;
+      &lt;div style=&quot;font-size:11px;color:var(--ink-muted);&quot;&gt;Memory-backed · Reprices via Gateway Tool&lt;/div&gt;
+    &lt;/div&gt;
+    &lt;span class=&quot;badge badge-primary&quot;&gt;Rev R2&lt;/span&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;chat-messages&quot;&gt;
+    &lt;div class=&quot;msg msg-user&quot;&gt;Buyer confirmed SPC-050 qty is 300 pcs and CVR-310 should proceed at 800 pcs.&lt;/div&gt;
+    &lt;div class=&quot;msg msg-agent&quot;&gt;
+      Updated &lt;strong&gt;SPC-050&lt;/strong&gt; (300 pcs &amp;rarr; lifted ON_HOLD) and resolved &lt;strong&gt;CVR-310&lt;/strong&gt; to 800 pcs (5% tier). Repriced via Gateway tool and saved &lt;strong&gt;QT-2026-118-R2&lt;/strong&gt;.
+      &lt;div class=&quot;delta-pill&quot;&gt;&lt;span&gt;Grand Total&lt;/span&gt;&lt;span&gt;MYR 74,684 &amp;rarr; &lt;strong&gt;MYR 68,240&lt;/strong&gt;&lt;/span&gt;&lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;chat-chips&quot;&gt;
+    &lt;button class=&quot;chip-btn&quot;&gt;Manager: Approve 10% counter-offer discount&lt;/button&gt;
+    &lt;button class=&quot;chip-btn&quot;&gt;Engineer: Quote HSG-400 at MYR 320/unit&lt;/button&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;chat-input-bar&quot;&gt;
+    &lt;input class=&quot;chat-input&quot; value=&quot;Sales manager approved 10% flat discount&quot; readonly /&gt;
+    &lt;button class=&quot;btn btn-primary is-disabled&quot; disabled&gt;Applying…&lt;/button&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;&lt;/html&gt;"></iframe></div><div class="state"><h4>empty</h4><iframe class="" loading="lazy" srcdoc="&lt;!doctype html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;/head&gt;&lt;body&gt;&lt;div class=&quot;panel&quot; style=&quot;max-width:460px;&quot;&gt;
+  &lt;div class=&quot;chat-header&quot;&gt;&lt;span class=&quot;panel-title&quot;&gt;Agent Follow-Up &amp;amp; Approval Loop&lt;/span&gt;&lt;/div&gt;
+  &lt;div class=&quot;panel-body&quot;&gt;&lt;div class=&quot;empty-box&quot;&gt;Run an initial quote to enable buyer clarifications, engineering overrides, and manager sign-off.&lt;/div&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;&lt;/html&gt;"></iframe></div><div class="state"><h4>error</h4><iframe class="" loading="lazy" srcdoc="&lt;!doctype html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;/head&gt;&lt;body&gt;&lt;div class=&quot;panel&quot; style=&quot;max-width:460px;&quot;&gt;
+  &lt;div class=&quot;chat-header&quot;&gt;&lt;span class=&quot;panel-title&quot;&gt;Agent Follow-Up &amp;amp; Approval Loop&lt;/span&gt;&lt;/div&gt;
+  &lt;div class=&quot;panel-body&quot;&gt;&lt;div class=&quot;error-banner&quot;&gt;Cannot apply -10% discount: discount percentage must be between 0% and 50%.&lt;/div&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;&lt;/html&gt;"></iframe></div><div class="state"><h4>disabled</h4><div class="skip">不适用：Empty state gates chat before initial quotation exists.</div></div><div class="state"><h4>selected</h4><div class="skip">不适用：Message items are not selectable.</div></div><div class="state"><h4>dark</h4><iframe class="" loading="lazy" srcdoc="&lt;!doctype html&gt;&lt;html data-theme=&quot;dark&quot;&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;/head&gt;&lt;body data-theme=&quot;dark&quot;&gt;&lt;div class=&quot;panel&quot; style=&quot;max-width:460px;&quot;&gt;
+  &lt;div class=&quot;chat-header&quot;&gt;
+    &lt;div&gt;
+      &lt;div class=&quot;panel-title&quot;&gt;Agent Follow-Up &amp;amp; Approval Loop&lt;/div&gt;
+      &lt;div style=&quot;font-size:11px;color:var(--ink-muted);&quot;&gt;Memory-backed · Reprices via Gateway Tool&lt;/div&gt;
+    &lt;/div&gt;
+    &lt;span class=&quot;badge badge-primary&quot;&gt;Rev R2&lt;/span&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;chat-messages&quot;&gt;
+    &lt;div class=&quot;msg msg-user&quot;&gt;Buyer confirmed SPC-050 qty is 300 pcs and CVR-310 should proceed at 800 pcs.&lt;/div&gt;
+    &lt;div class=&quot;msg msg-agent&quot;&gt;
+      Updated &lt;strong&gt;SPC-050&lt;/strong&gt; (300 pcs &amp;rarr; lifted ON_HOLD) and resolved &lt;strong&gt;CVR-310&lt;/strong&gt; to 800 pcs (5% tier). Repriced via Gateway tool and saved &lt;strong&gt;QT-2026-118-R2&lt;/strong&gt;.
+      &lt;div class=&quot;delta-pill&quot;&gt;&lt;span&gt;Grand Total&lt;/span&gt;&lt;span&gt;MYR 74,684 &amp;rarr; &lt;strong&gt;MYR 68,240&lt;/strong&gt;&lt;/span&gt;&lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;chat-chips&quot;&gt;
+    &lt;button class=&quot;chip-btn&quot;&gt;Manager: Approve 10% counter-offer discount&lt;/button&gt;
+    &lt;button class=&quot;chip-btn&quot;&gt;Engineer: Quote HSG-400 at MYR 320/unit&lt;/button&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;chat-input-bar&quot;&gt;
+    &lt;input class=&quot;chat-input&quot; value=&quot;Sales manager approved 10% flat discount&quot; readonly /&gt;
+    &lt;button class=&quot;btn btn-primary&quot;&gt;Send&lt;/button&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;&lt;/html&gt;"></iframe></div></div><h2>Interface</h2><pre>interface AgentFollowUpChatProps { messages: FollowUpMessage[]; revision: number; busy: boolean; suggestions: string[]; onSend: (msg: string) =&gt; void; }</pre><table><tr><th>属性</th><th>说明</th><th>类型</th><th>默认值</th></tr></table></section>
+<section class="page" data-route="/c/policy-rule-editor"><h1>PolicyRuleEditor · What-If Rate Table<span class="chip">来源：shadcn/ui</span></h1><h2>变体与状态</h2><div class="states wide"><div class="state"><h4>default</h4><iframe class="" loading="lazy" srcdoc="&lt;!doctype html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;/head&gt;&lt;body&gt;&lt;div class=&quot;panel&quot;&gt;
+  &lt;div class=&quot;panel-header&quot;&gt;
+    &lt;span class=&quot;panel-title&quot;&gt;Pricing Policy &amp;amp; What-If Parameters (100% Deterministic)&lt;/span&gt;
+    &lt;div style=&quot;display:flex;gap:8px;&quot;&gt;
+      &lt;button class=&quot;btn&quot;&gt;Reset Defaults&lt;/button&gt;
+      &lt;button class=&quot;btn btn-primary&quot;&gt;Recalculate What-If&lt;/button&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;panel-body&quot;&gt;
+    &lt;div class=&quot;policy-grid&quot;&gt;
+      &lt;div class=&quot;field-box&quot;&gt;&lt;span class=&quot;field-label&quot;&gt;AL6061 Rate (MYR/kg)&lt;/span&gt;&lt;input class=&quot;field-input&quot; value=&quot;18.00&quot; readonly /&gt;&lt;/div&gt;
+      &lt;div class=&quot;field-box&quot;&gt;&lt;span class=&quot;field-label&quot;&gt;SS304 Rate (MYR/kg)&lt;/span&gt;&lt;input class=&quot;field-input&quot; value=&quot;22.00&quot; readonly /&gt;&lt;/div&gt;
+      &lt;div class=&quot;field-box&quot;&gt;&lt;span class=&quot;field-label&quot;&gt;Target Gross Margin (%)&lt;/span&gt;&lt;input class=&quot;field-input&quot; value=&quot;25.0&quot; readonly /&gt;&lt;/div&gt;
+      &lt;div class=&quot;field-box&quot;&gt;&lt;span class=&quot;field-label&quot;&gt;CNC 3-Axis (MYR/min)&lt;/span&gt;&lt;input class=&quot;field-input&quot; value=&quot;2.00&quot; readonly /&gt;&lt;/div&gt;
+      &lt;div class=&quot;field-box&quot;&gt;&lt;span class=&quot;field-label&quot;&gt;CNC 5-Axis (MYR/min)&lt;/span&gt;&lt;input class=&quot;field-input&quot; value=&quot;3.50&quot; readonly /&gt;&lt;/div&gt;
+      &lt;div class=&quot;field-box&quot;&gt;&lt;span class=&quot;field-label&quot;&gt;Large Quote Threshold (MYR)&lt;/span&gt;&lt;input class=&quot;field-input&quot; value=&quot;50,000.00&quot; readonly /&gt;&lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;&lt;/html&gt;"></iframe></div><div class="state"><h4>hover-focus</h4><iframe class="" loading="lazy" srcdoc="&lt;!doctype html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;/head&gt;&lt;body&gt;&lt;div class=&quot;panel&quot;&gt;
+  &lt;div class=&quot;panel-header&quot;&gt;
+    &lt;span class=&quot;panel-title&quot;&gt;Pricing Policy &amp;amp; What-If Parameters (100% Deterministic)&lt;/span&gt;
+    &lt;div style=&quot;display:flex;gap:8px;&quot;&gt;
+      &lt;button class=&quot;btn&quot;&gt;Reset Defaults&lt;/button&gt;
+      &lt;button class=&quot;btn btn-primary&quot;&gt;Recalculate What-If&lt;/button&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;panel-body&quot;&gt;
+    &lt;div class=&quot;policy-grid&quot;&gt;
+      &lt;div class=&quot;field-box&quot;&gt;&lt;span class=&quot;field-label&quot;&gt;AL6061 Rate (MYR/kg)&lt;/span&gt;&lt;input class=&quot;field-input&quot; value=&quot;18.00&quot; readonly /&gt;&lt;/div&gt;
+      &lt;div class=&quot;field-box&quot;&gt;&lt;span class=&quot;field-label&quot;&gt;SS304 Rate (MYR/kg)&lt;/span&gt;&lt;input class=&quot;field-input&quot; value=&quot;22.00&quot; readonly /&gt;&lt;/div&gt;
+      &lt;div class=&quot;field-box&quot;&gt;&lt;span class=&quot;field-label&quot;&gt;Target Gross Margin (%)&lt;/span&gt;&lt;input class=&quot;field-input&quot; value=&quot;22.0&quot; class=&quot;field-input focus-ring&quot; readonly /&gt;&lt;/div&gt;
+      &lt;div class=&quot;field-box&quot;&gt;&lt;span class=&quot;field-label&quot;&gt;CNC 3-Axis (MYR/min)&lt;/span&gt;&lt;input class=&quot;field-input&quot; value=&quot;2.00&quot; readonly /&gt;&lt;/div&gt;
+      &lt;div class=&quot;field-box&quot;&gt;&lt;span class=&quot;field-label&quot;&gt;CNC 5-Axis (MYR/min)&lt;/span&gt;&lt;input class=&quot;field-input&quot; value=&quot;3.50&quot; readonly /&gt;&lt;/div&gt;
+      &lt;div class=&quot;field-box&quot;&gt;&lt;span class=&quot;field-label&quot;&gt;Large Quote Threshold (MYR)&lt;/span&gt;&lt;input class=&quot;field-input&quot; value=&quot;50,000.00&quot; readonly /&gt;&lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;&lt;/html&gt;"></iframe></div><div class="state"><h4>loading</h4><div class="skip">不适用：Recalculation is deterministic (&lt;5 ms) in-process.</div></div><div class="state"><h4>empty</h4><div class="skip">不适用：Always initialized with standard shop policy defaults.</div></div><div class="state"><h4>error</h4><div class="skip">不适用：Numeric bounds validated inline per field.</div></div><div class="state"><h4>disabled</h4><iframe class="" loading="lazy" srcdoc="&lt;!doctype html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;/head&gt;&lt;body&gt;&lt;div class=&quot;panel&quot;&gt;
+  &lt;div class=&quot;panel-header&quot;&gt;
+    &lt;span class=&quot;panel-title&quot;&gt;Pricing Policy &amp;amp; What-If Parameters (100% Deterministic)&lt;/span&gt;
+    &lt;div style=&quot;display:flex;gap:8px;&quot;&gt;
+      &lt;button class=&quot;btn&quot;&gt;Reset Defaults&lt;/button&gt;
+      &lt;button class=&quot;btn btn-primary is-disabled&quot; disabled&gt;Recalculate What-If&lt;/button&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;panel-body&quot;&gt;
+    &lt;div class=&quot;policy-grid&quot;&gt;
+      &lt;div class=&quot;field-box&quot;&gt;&lt;span class=&quot;field-label&quot;&gt;AL6061 Rate (MYR/kg)&lt;/span&gt;&lt;input class=&quot;field-input&quot; value=&quot;18.00&quot; readonly /&gt;&lt;/div&gt;
+      &lt;div class=&quot;field-box&quot;&gt;&lt;span class=&quot;field-label&quot;&gt;SS304 Rate (MYR/kg)&lt;/span&gt;&lt;input class=&quot;field-input&quot; value=&quot;22.00&quot; readonly /&gt;&lt;/div&gt;
+      &lt;div class=&quot;field-box&quot;&gt;&lt;span class=&quot;field-label&quot;&gt;Target Gross Margin (%)&lt;/span&gt;&lt;input class=&quot;field-input&quot; value=&quot;25.0&quot; readonly /&gt;&lt;/div&gt;
+      &lt;div class=&quot;field-box&quot;&gt;&lt;span class=&quot;field-label&quot;&gt;CNC 3-Axis (MYR/min)&lt;/span&gt;&lt;input class=&quot;field-input&quot; value=&quot;2.00&quot; readonly /&gt;&lt;/div&gt;
+      &lt;div class=&quot;field-box&quot;&gt;&lt;span class=&quot;field-label&quot;&gt;CNC 5-Axis (MYR/min)&lt;/span&gt;&lt;input class=&quot;field-input&quot; value=&quot;3.50&quot; readonly /&gt;&lt;/div&gt;
+      &lt;div class=&quot;field-box&quot;&gt;&lt;span class=&quot;field-label&quot;&gt;Large Quote Threshold (MYR)&lt;/span&gt;&lt;input class=&quot;field-input&quot; value=&quot;50,000.00&quot; readonly /&gt;&lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;&lt;/html&gt;"></iframe></div><div class="state"><h4>selected</h4><div class="skip">不适用：Form grid has no row selection.</div></div><div class="state"><h4>dark</h4><iframe class="" loading="lazy" srcdoc="&lt;!doctype html&gt;&lt;html data-theme=&quot;dark&quot;&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;/head&gt;&lt;body data-theme=&quot;dark&quot;&gt;&lt;div class=&quot;panel&quot;&gt;
+  &lt;div class=&quot;panel-header&quot;&gt;
+    &lt;span class=&quot;panel-title&quot;&gt;Pricing Policy &amp;amp; What-If Parameters (100% Deterministic)&lt;/span&gt;
+    &lt;div style=&quot;display:flex;gap:8px;&quot;&gt;
+      &lt;button class=&quot;btn&quot;&gt;Reset Defaults&lt;/button&gt;
+      &lt;button class=&quot;btn btn-primary&quot;&gt;Recalculate What-If&lt;/button&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;panel-body&quot;&gt;
+    &lt;div class=&quot;policy-grid&quot;&gt;
+      &lt;div class=&quot;field-box&quot;&gt;&lt;span class=&quot;field-label&quot;&gt;AL6061 Rate (MYR/kg)&lt;/span&gt;&lt;input class=&quot;field-input&quot; value=&quot;18.00&quot; readonly /&gt;&lt;/div&gt;
+      &lt;div class=&quot;field-box&quot;&gt;&lt;span class=&quot;field-label&quot;&gt;SS304 Rate (MYR/kg)&lt;/span&gt;&lt;input class=&quot;field-input&quot; value=&quot;22.00&quot; readonly /&gt;&lt;/div&gt;
+      &lt;div class=&quot;field-box&quot;&gt;&lt;span class=&quot;field-label&quot;&gt;Target Gross Margin (%)&lt;/span&gt;&lt;input class=&quot;field-input&quot; value=&quot;25.0&quot; readonly /&gt;&lt;/div&gt;
+      &lt;div class=&quot;field-box&quot;&gt;&lt;span class=&quot;field-label&quot;&gt;CNC 3-Axis (MYR/min)&lt;/span&gt;&lt;input class=&quot;field-input&quot; value=&quot;2.00&quot; readonly /&gt;&lt;/div&gt;
+      &lt;div class=&quot;field-box&quot;&gt;&lt;span class=&quot;field-label&quot;&gt;CNC 5-Axis (MYR/min)&lt;/span&gt;&lt;input class=&quot;field-input&quot; value=&quot;3.50&quot; readonly /&gt;&lt;/div&gt;
+      &lt;div class=&quot;field-box&quot;&gt;&lt;span class=&quot;field-label&quot;&gt;Large Quote Threshold (MYR)&lt;/span&gt;&lt;input class=&quot;field-input&quot; value=&quot;50,000.00&quot; readonly /&gt;&lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;&lt;/html&gt;"></iframe></div></div><h2>Interface</h2><pre>interface PolicyRuleEditorProps { policy: PricingPolicy; onChange: (next: PricingPolicy) =&gt; void; onRecalculate: () =&gt; void; onReset: () =&gt; void; }</pre><table><tr><th>属性</th><th>说明</th><th>类型</th><th>默认值</th></tr></table></section>
+<section class="page" data-route="/c/parity-trace-panel"><h1>ParityTracePanel · Idempotency &amp; Telemetry<span class="chip">来源：Shadcn Admin</span></h1><h2>变体与状态</h2><div class="states wide"><div class="state"><h4>default</h4><iframe class="" loading="lazy" srcdoc="&lt;!doctype html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;/head&gt;&lt;body&gt;&lt;div class=&quot;panel&quot;&gt;
+  &lt;div class=&quot;panel-header&quot;&gt;
+    &lt;span class=&quot;panel-title&quot;&gt;Multi-Format Idempotency Verification · RFQ-2026-118&lt;/span&gt;
+    &lt;span class=&quot;badge badge-success&quot;&gt;PASS · 100% IDENTICAL&lt;/span&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;panel-body&quot;&gt;
+    &lt;div class=&quot;parity-grid&quot;&gt;
+      &lt;div class=&quot;panel&quot; style=&quot;padding:10px 12px;&quot;&gt;
+        &lt;div style=&quot;font-size:11px;color:var(--ink-muted);&quot;&gt;Format A · Email Body Only&lt;/div&gt;
+        &lt;div class=&quot;kpi-value num&quot; style=&quot;margin:4px 0;&quot;&gt;MYR 74,684.00&lt;/div&gt;
+        &lt;div style=&quot;font-size:11.5px;color:var(--ink-secondary);&quot;&gt;3 quoted · 2 on hold · 0.14 ms normalize&lt;/div&gt;
+      &lt;/div&gt;
+      &lt;div class=&quot;panel&quot; style=&quot;padding:10px 12px;&quot;&gt;
+        &lt;div style=&quot;font-size:11px;color:var(--ink-muted);&quot;&gt;Format B · Excel + PowerPoint&lt;/div&gt;
+        &lt;div class=&quot;kpi-value num&quot; style=&quot;margin:4px 0;&quot;&gt;MYR 74,684.00&lt;/div&gt;
+        &lt;div style=&quot;font-size:11.5px;color:var(--ink-secondary);&quot;&gt;3 quoted · 2 on hold · 0 LLM tokens&lt;/div&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;&lt;/html&gt;"></iframe></div><div class="state"><h4>hover-focus</h4><div class="skip">不适用：Display-only verification panel.</div></div><div class="state"><h4>loading</h4><div class="skip">不适用：Uses standard spinner during dual-format run.</div></div><div class="state"><h4>empty</h4><div class="skip">不适用：Shows prompt button to run side-by-side check.</div></div><div class="state"><h4>error</h4><iframe class="" loading="lazy" srcdoc="&lt;!doctype html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;/head&gt;&lt;body&gt;&lt;div class=&quot;panel&quot;&gt;
+  &lt;div class=&quot;panel-header&quot;&gt;
+    &lt;span class=&quot;panel-title&quot;&gt;Multi-Format Idempotency Verification · RFQ-2026-118&lt;/span&gt;
+    &lt;span class=&quot;badge badge-danger&quot;&gt;MISMATCH DETECTED&lt;/span&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;panel-body&quot;&gt;
+    &lt;div class=&quot;parity-grid&quot;&gt;
+      &lt;div class=&quot;panel&quot; style=&quot;padding:10px 12px;&quot;&gt;
+        &lt;div style=&quot;font-size:11px;color:var(--ink-muted);&quot;&gt;Format A · Email Body Only&lt;/div&gt;
+        &lt;div class=&quot;kpi-value num&quot; style=&quot;margin:4px 0;&quot;&gt;MYR 74,684.00&lt;/div&gt;
+        &lt;div style=&quot;font-size:11.5px;color:var(--ink-secondary);&quot;&gt;3 quoted · 2 on hold · 0.14 ms normalize&lt;/div&gt;
+      &lt;/div&gt;
+      &lt;div class=&quot;panel&quot; style=&quot;padding:10px 12px;&quot;&gt;
+        &lt;div style=&quot;font-size:11px;color:var(--ink-muted);&quot;&gt;Format B · Excel + PowerPoint&lt;/div&gt;
+        &lt;div class=&quot;kpi-value num&quot; style=&quot;margin:4px 0;&quot;&gt;MYR 74,684.00&lt;/div&gt;
+        &lt;div style=&quot;font-size:11.5px;color:var(--ink-secondary);&quot;&gt;3 quoted · 2 on hold · 0 LLM tokens&lt;/div&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;&lt;/html&gt;"></iframe></div><div class="state"><h4>disabled</h4><div class="skip">不适用：Always available when sample files exist.</div></div><div class="state"><h4>selected</h4><div class="skip">不适用：Not selectable.</div></div><div class="state"><h4>dark</h4><iframe class="" loading="lazy" srcdoc="&lt;!doctype html&gt;&lt;html data-theme=&quot;dark&quot;&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;/head&gt;&lt;body data-theme=&quot;dark&quot;&gt;&lt;div class=&quot;panel&quot;&gt;
+  &lt;div class=&quot;panel-header&quot;&gt;
+    &lt;span class=&quot;panel-title&quot;&gt;Multi-Format Idempotency Verification · RFQ-2026-118&lt;/span&gt;
+    &lt;span class=&quot;badge badge-success&quot;&gt;PASS · 100% IDENTICAL&lt;/span&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;panel-body&quot;&gt;
+    &lt;div class=&quot;parity-grid&quot;&gt;
+      &lt;div class=&quot;panel&quot; style=&quot;padding:10px 12px;&quot;&gt;
+        &lt;div style=&quot;font-size:11px;color:var(--ink-muted);&quot;&gt;Format A · Email Body Only&lt;/div&gt;
+        &lt;div class=&quot;kpi-value num&quot; style=&quot;margin:4px 0;&quot;&gt;MYR 74,684.00&lt;/div&gt;
+        &lt;div style=&quot;font-size:11.5px;color:var(--ink-secondary);&quot;&gt;3 quoted · 2 on hold · 0.14 ms normalize&lt;/div&gt;
+      &lt;/div&gt;
+      &lt;div class=&quot;panel&quot; style=&quot;padding:10px 12px;&quot;&gt;
+        &lt;div style=&quot;font-size:11px;color:var(--ink-muted);&quot;&gt;Format B · Excel + PowerPoint&lt;/div&gt;
+        &lt;div class=&quot;kpi-value num&quot; style=&quot;margin:4px 0;&quot;&gt;MYR 74,684.00&lt;/div&gt;
+        &lt;div style=&quot;font-size:11.5px;color:var(--ink-secondary);&quot;&gt;3 quoted · 2 on hold · 0 LLM tokens&lt;/div&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;&lt;/html&gt;"></iframe></div></div><h2>Interface</h2><pre>interface ParityTracePanelProps { emailTotalMyr: number; docsTotalMyr: number; passed: boolean; traceEvents: Record&lt;string, unknown&gt;[]; }</pre><table><tr><th>属性</th><th>说明</th><th>类型</th><th>默认值</th></tr></table></section>
+<section class="page" data-route="/sources"><h1>素材来源</h1><table><tr><th>素材</th><th>License</th><th>原文</th><th>署名</th></tr><tr><td>Shadcn Admin</td><td>MIT</td><td><a href="https://github.com/satnaing/shadcn-admin/blob/main/LICENSE">license</a></td><td></td></tr><tr><td>shadcn/ui</td><td>MIT</td><td><a href="https://github.com/shadcn-ui/ui/blob/main/LICENSE.md">license</a></td><td></td></tr><tr><td>Lucide</td><td>ISC</td><td><a href="https://github.com/lucide-icons/lucide/blob/main/LICENSE">license</a></td><td></td></tr><tr><td>IBM Plex Sans</td><td>OFL-1.1</td><td><a href="https://github.com/IBM/plex/blob/master/LICENSE.txt">license</a></td><td></td></tr><tr><td>JetBrains Mono</td><td>OFL-1.1</td><td><a href="https://github.com/JetBrains/JetBrainsMono/blob/master/OFL.txt">license</a></td><td></td></tr></table></section>
+</main>
+</div>
+<template id="proto-css"><style data-proto>:root {
+  --bg: oklch(0.985 0.004 250);
+  --surface: oklch(1 0 0);
+  --surface-subtle: oklch(0.968 0.006 250);
+  --surface-hover: oklch(0.952 0.008 250);
+  --border: oklch(0.895 0.01 250);
+  --border-strong: oklch(0.81 0.015 250);
+  --ink: oklch(0.19 0.02 255);
+  --ink-secondary: oklch(0.42 0.02 255);
+  --ink-muted: oklch(0.56 0.016 255);
+  --primary: oklch(0.43 0.12 248);
+  --primary-hover: oklch(0.37 0.13 248);
+  --primary-soft: oklch(0.94 0.03 248);
+  --success: oklch(0.48 0.13 155);
+  --success-soft: oklch(0.95 0.04 155);
+  --warning: oklch(0.58 0.14 70);
+  --warning-soft: oklch(0.96 0.045 80);
+  --danger: oklch(0.51 0.17 25);
+  --danger-soft: oklch(0.95 0.04 25);
+  --info: oklch(0.49 0.11 230);
+  --info-soft: oklch(0.95 0.035 230);
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --font-sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+[data-theme="dark"] {
+  --bg: oklch(0.145 0.012 255);
+  --surface: oklch(0.185 0.014 255);
+  --surface-subtle: oklch(0.215 0.015 255);
+  --surface-hover: oklch(0.245 0.016 255);
+  --border: oklch(0.29 0.016 255);
+  --border-strong: oklch(0.38 0.02 255);
+  --ink: oklch(0.94 0.008 250);
+  --ink-secondary: oklch(0.76 0.014 250);
+  --ink-muted: oklch(0.60 0.014 250);
+  --primary: oklch(0.67 0.14 245);
+  --primary-hover: oklch(0.73 0.14 245);
+  --primary-soft: oklch(0.26 0.05 248);
+  --success: oklch(0.70 0.14 155);
+  --success-soft: oklch(0.25 0.05 155);
+  --warning: oklch(0.76 0.14 75);
+  --warning-soft: oklch(0.27 0.05 75);
+  --danger: oklch(0.69 0.16 25);
+  --danger-soft: oklch(0.26 0.06 25);
+  --info: oklch(0.70 0.12 230);
+  --info-soft: oklch(0.25 0.045 230);
+}
+
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+.mono, .num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Shell */
+.app-shell {
+  display: grid;
+  grid-template-columns: 216px minmax(0, 1fr);
+  min-height: 760px;
+  background: var(--bg);
+  color: var(--ink);
+}
+.sidebar {
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  padding: 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 6px;
+}
+.brand-mark {
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-md);
+  background: var(--primary);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 12px;
+}
+.brand-title { font-weight: 600; font-size: 13px; letter-spacing: -0.01em; }
+.brand-sub { font-size: 11px; color: var(--ink-muted); }
+
+.nav-group-label {
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-muted);
+  padding: 0 8px 6px;
+  font-weight: 600;
+}
+.nav-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 8px;
+  border-radius: var(--radius-md);
+  color: var(--ink-secondary);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  margin-bottom: 2px;
+}
+.nav-item.active {
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-weight: 600;
+}
+.nav-item:hover:not(.active) { background: var(--surface-subtle); }
+
+.runtime-card {
+  margin-top: auto;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 10px;
+  font-size: 11.5px;
+}
+.runtime-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 2px 0;
+  color: var(--ink-secondary);
+}
+
+/* Topbar + Main */
+.main-col { display: flex; flex-direction: column; min-width: 0; }
+.topbar {
+  height: 48px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 0 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.topbar-left { display: flex; align-items: center; gap: 10px; }
+.topbar-title { font-weight: 600; font-size: 14px; letter-spacing: -0.01em; }
+.topbar-actions { display: flex; align-items: center; gap: 8px; }
+
+.workbench-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  flex: 1;
+  min-height: 0;
+}
+.workspace-pane {
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.chat-rail {
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* Badges & Buttons */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: var(--radius-sm);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+.badge-primary { background: var(--primary-soft); color: var(--primary); }
+.badge-success { background: var(--success-soft); color: var(--success); }
+.badge-warning { background: var(--warning-soft); color: var(--warning); }
+.badge-danger { background: var(--danger-soft); color: var(--danger); }
+.badge-info { background: var(--info-soft); color: var(--info); }
+.badge-neutral { background: var(--surface-subtle); color: var(--ink-secondary); border: 1px solid var(--border); }
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.btn-primary {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+.btn-primary:hover { background: var(--primary-hover); }
+.btn:focus-visible, .focus-ring {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.btn:disabled, .is-disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+/* Cards & Panels */
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+.panel-header {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.panel-title { font-size: 12.5px; font-weight: 600; color: var(--ink); }
+.panel-body { padding: 12px 14px; }
+
+/* Intake bar */
+.intake-grid {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 12px;
+}
+.intake-textarea {
+  width: 100%;
+  min-height: 78px;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  resize: none;
+}
+.dropzone {
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+}
+.file-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.file-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 7px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+/* KPI Strip */
+.kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+.kpi-cell {
+  padding: 11px 14px;
+  border-right: 1px solid var(--border);
+}
+.kpi-cell:last-child { border-right: none; }
+.kpi-label {
+  font-size: 11px;
+  color: var(--ink-muted);
+  margin-bottom: 4px;
+  font-weight: 500;
+}
+.kpi-value {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.kpi-sub { font-size: 11px; color: var(--ink-secondary); margin-top: 2px; }
+
+/* Table */
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.data-table th {
+  text-align: left;
+  padding: 7px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  background: var(--surface-subtle);
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+.data-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+.data-table tr:last-child td { border-bottom: none; }
+.data-table tr.row-selected td { background: var(--primary-soft); }
+.data-table tr.row-hold td { background: var(--danger-soft); }
+.data-table .align-right { text-align: right; }
+
+.trace-drawer {
+  background: var(--surface-subtle);
+  border-top: 1px solid var(--border);
+  padding: 10px 14px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-secondary);
+  line-height: 1.55;
+}
+
+/* Review Flag Card */
+.flag-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.flag-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--warning);
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.flag-card.sev-high { border-left-color: var(--danger); }
+.flag-card.sev-info { border-left-color: var(--info); }
+.flag-card.selected { background: var(--primary-soft); border-color: var(--primary); }
+.flag-meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.flag-title { font-weight: 600; font-size: 12px; color: var(--ink); }
+.flag-desc { font-size: 11.5px; color: var(--ink-secondary); }
+.flag-action { font-size: 11px; color: var(--ink-muted); }
+
+/* Follow-up Chat */
+.chat-header {
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.chat-messages {
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1;
+}
+.msg {
+  padding: 9px 11px;
+  border-radius: var(--radius-md);
+  font-size: 12px;
+  border: 1px solid var(--border);
+}
+.msg-user {
+  background: var(--primary-soft);
+  border-color: transparent;
+  align-self: flex-end;
+  max-width: 90%;
+}
+.msg-agent {
+  background: var(--surface-subtle);
+  max-width: 96%;
+}
+.delta-pill {
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  display: flex;
+  justify-content: space-between;
+}
+.chat-chips {
+  padding: 8px 14px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.chip-btn {
+  text-align: left;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  color: var(--ink-secondary);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.chat-input-bar {
+  padding: 10px 14px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  gap: 6px;
+}
+.chat-input {
+  flex: 1;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  color: var(--ink);
+  font-size: 12px;
+}
+
+/* Policy Editor & Parity */
+.policy-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.field-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.field-label { font-size: 11px; color: var(--ink-muted); font-weight: 500; }
+.field-input {
+  height: 30px;
+  padding: 0 9px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+.parity-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.skeleton {
+  height: 14px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-hover);
+}
+.empty-box {
+  padding: 22px;
+  text-align: center;
+  color: var(--ink-muted);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-md);
+}
+.error-banner {
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--danger-soft);
+  border: 1px solid var(--danger);
+  color: var(--danger);
+  font-size: 12px;
+  font-weight: 500;
+}
+</style></template>
+<script>
+(function () {
+  var tpl = document.getElementById('proto-css');
+  function inject(frame) {
+    try {
+      var doc = frame.contentDocument;
+      if (doc && doc.head && !doc.querySelector('style[data-proto]')) doc.head.appendChild(tpl.content.cloneNode(true));
+    } catch (e) { /* cross-origin: leave unstyled */ }
+  }
+  // State frames grow to fit their fragment (80–720px) so rows at the bottom are not cut off.
+  function autosize(frame) {
+    if (!frame.closest('.state')) return;
+    try {
+      var doc = frame.contentDocument;
+      if (!doc || !doc.body || !frame.offsetWidth) return;
+      var h = Math.max(doc.documentElement.scrollHeight, doc.body.scrollHeight);
+      frame.style.height = Math.min(Math.max(h, 80), 720) + 'px';
+    } catch (e) { /* cross-origin: keep default height */ }
+  }
+  function settle(frame) { inject(frame); autosize(frame); setTimeout(function () { autosize(frame); }, 300); }
+  document.querySelectorAll('iframe').forEach(function (f) { f.addEventListener('load', function () { settle(f); }); inject(f); });
+  function show() {
+    var route = (location.hash || '#/overview').slice(1);
+    var pages = document.querySelectorAll('.page');
+    var hit = false;
+    pages.forEach(function (p) { var on = p.getAttribute('data-route') === route; p.classList.toggle('on', on); hit = hit || on; });
+    if (!hit) { document.querySelector('.page[data-route="/overview"]').classList.add('on'); route = '/overview'; }
+    document.querySelectorAll('nav a').forEach(function (a) { a.classList.toggle('on', a.getAttribute('href') === '#' + route); });
+    window.scrollTo(0, 0);
+    document.querySelectorAll('.page.on .state iframe').forEach(settle);
+  }
+  window.addEventListener('hashchange', show);
+  show();
+})();
+</script>
+</body>
+</html>
