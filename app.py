@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 import tempfile
 from pathlib import Path
 
@@ -19,12 +20,34 @@ st.set_page_config(
     layout="wide",
 )
 
-cfg = get_settings()
+base_cfg = get_settings()
+
+with st.sidebar:
+    st.header("Runtime Settings")
+    mode_options = ["pi", "local", "agentcore"]
+    default_idx = mode_options.index(base_cfg.execution_mode) if base_cfg.execution_mode in mode_options else 1
+    selected_mode = st.selectbox(
+        "Execution Mode",
+        options=mode_options,
+        index=default_idx,
+        help="local: instant deterministic (<0.1s) · pi: live LLM via server-18 pi (~25s) · agentcore: AWS Bedrock AgentCore",
+    )
+    cfg = replace(base_cfg, execution_mode=selected_mode)
+    st.caption(
+        f"Inference: `{cfg.aws_region}`  \n"
+        f"Data Residency: `{cfg.data_residency_region}`"
+    )
+
+active_model_label = (
+    cfg.bedrock_model_id
+    if cfg.execution_mode == "agentcore"
+    else (f"pi-runtime ({cfg.pi_model or 'default'})" if cfg.execution_mode == "pi" else "local-deterministic")
+)
 
 st.title("CNC AI Quotation Agent")
 st.caption(
     f"Mode: `{cfg.execution_mode}` · Inference Region: `{cfg.aws_region}` · "
-    f"Data Residency: `{cfg.data_residency_region}` · Model: `{cfg.bedrock_model_id}`"
+    f"Data Residency: `{cfg.data_residency_region}` · Model: `{active_model_label}`"
 )
 
 tab1, tab2, tab3 = st.tabs(
@@ -152,33 +175,43 @@ with tab1:
         )
 
     if st.button("Run Quotation Agent", type="primary"):
-        if preset.startswith("Format A"):
-            paths = [SAMPLE_DIR / "rfq_email.txt"]
-            _, res = run_quotation_workflow(paths)
-        elif preset.startswith("Format B"):
-            paths = [SAMPLE_DIR / "part_list.xlsx", SAMPLE_DIR / "part_spec.pptx"]
-            _, res = run_quotation_workflow(paths)
-        elif preset.startswith("Full Package"):
-            paths = [
-                SAMPLE_DIR / "rfq_email.txt",
-                SAMPLE_DIR / "part_list.xlsx",
-                SAMPLE_DIR / "part_spec.pptx",
-                SAMPLE_DIR / "drawing_CVR-310_RevB.pdf",
-            ]
-            _, res = run_quotation_workflow(paths)
-        else:
-            if not uploaded_files:
-                st.warning("Please upload at least one RFQ file.")
-                st.stop()
-            with tempfile.TemporaryDirectory() as tmpdir:
-                tmp_paths = []
-                for uf in uploaded_files:
-                    p = Path(tmpdir) / uf.name
-                    p.write_bytes(uf.getvalue())
-                    tmp_paths.append(p)
-                _, res = run_quotation_workflow(tmp_paths)
+        try:
+            spinner_msg = (
+                "Running LangGraph workflow with live pi LLM (~20–30s)..."
+                if cfg.execution_mode == "pi"
+                else "Running LangGraph quotation workflow..."
+            )
+            with st.spinner(spinner_msg):
+                if preset.startswith("Format A"):
+                    paths = [SAMPLE_DIR / "rfq_email.txt"]
+                    _, res = run_quotation_workflow(paths, settings=cfg)
+                elif preset.startswith("Format B"):
+                    paths = [SAMPLE_DIR / "part_list.xlsx", SAMPLE_DIR / "part_spec.pptx"]
+                    _, res = run_quotation_workflow(paths, settings=cfg)
+                elif preset.startswith("Full Package"):
+                    paths = [
+                        SAMPLE_DIR / "rfq_email.txt",
+                        SAMPLE_DIR / "part_list.xlsx",
+                        SAMPLE_DIR / "part_spec.pptx",
+                        SAMPLE_DIR / "drawing_CVR-310_RevB.pdf",
+                    ]
+                    _, res = run_quotation_workflow(paths, settings=cfg)
+                else:
+                    if not uploaded_files:
+                        st.warning("Please upload at least one RFQ file.")
+                        st.stop()
+                    with tempfile.TemporaryDirectory() as tmpdir:
+                        tmp_paths = []
+                        for uf in uploaded_files:
+                            p = Path(tmpdir) / uf.name
+                            p.write_bytes(uf.getvalue())
+                            tmp_paths.append(p)
+                        _, res = run_quotation_workflow(tmp_paths, settings=cfg)
 
-        st.session_state["last_result"] = res
+            st.session_state["last_result"] = res
+            st.success(f"Completed {res.quote_no} — Grand Total MYR {res.grand_total:,.2f} ({len(res.review_flags)} review flags)")
+        except Exception as exc:
+            st.error(f"Workflow execution failed: {exc}")
 
     if "last_result" in st.session_state:
         _render_result(st.session_state["last_result"], "live")
@@ -189,10 +222,19 @@ with tab2:
         "to verify deterministic multi-format idempotency."
     )
     if st.button("Run Side-by-Side Parity Test", type="primary"):
-        _, res_email = run_quotation_workflow([SAMPLE_DIR / "rfq_email.txt"], quote_date="2026-11-02")
-        _, res_docs = run_quotation_workflow(
-            [SAMPLE_DIR / "part_list.xlsx", SAMPLE_DIR / "part_spec.pptx"], quote_date="2026-11-02"
-        )
+        try:
+            with st.spinner("Running Email-only vs Excel + PowerPoint parity test..."):
+                _, res_email = run_quotation_workflow(
+                    [SAMPLE_DIR / "rfq_email.txt"], quote_date="2026-11-02", settings=cfg
+                )
+                _, res_docs = run_quotation_workflow(
+                    [SAMPLE_DIR / "part_list.xlsx", SAMPLE_DIR / "part_spec.pptx"],
+                    quote_date="2026-11-02",
+                    settings=cfg,
+                )
+        except Exception as exc:
+            st.error(f"Parity test failed: {exc}")
+            st.stop()
 
         same_total = res_email.grand_total == res_docs.grand_total
         same_lines = [
