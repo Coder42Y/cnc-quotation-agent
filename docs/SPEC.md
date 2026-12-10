@@ -2,7 +2,7 @@
 
 > Status: Confirmed  
 > Target Platform: Amazon Bedrock AgentCore (Runtime, Gateway, Memory) + LangGraph  
-> Execution Modes: `EXECUTION_MODE=local` (offline deterministic + local persistence) | `EXECUTION_MODE=agentcore` (AWS Bedrock & AgentCore)
+> Current workbench runtime: Pi for language extraction with local deterministic tools and local quote-event storage. AWS Bedrock AgentCore is the target deployment; cloud execution is pending account access.
 
 ---
 
@@ -65,9 +65,9 @@ An agentic CNC machining quotation system that ingests customer RFQs across mixe
    - Never auto-apply unapproved discounts to the customer PDF. Issue the PDF at standard volume-tier pricing.
    - Set quote `approval_status = PENDING_SALES_MANAGER`, emit `HIGH` `DISCOUNT_APPROVAL` flag with a deterministic margin-impact simulation showing gross margin drop (~21% → ~11.8%) if 15% is approved, and state in the email draft that the 15% request is under Sales Manager review.
 5. **Large Quote Approval Threshold**:
-   - Any quote with `grand_total >= MYR 50,000.00` triggers `HIGH_VALUE_APPROVAL` and requires `Sales Manager` sign-off (`PENDING_SALES_MANAGER`).
+   - Any quote with `grand_total >= MYR 50,000.00` triggers a `MEDIUM`-severity `HIGH_VALUE_APPROVAL` and requires `Sales Manager` sign-off (`PENDING_SALES_MANAGER`).
 6. **Commercial Assumptions (Printed on PDF & Review List)**:
-   - Currency: `MYR`, Validity: `30 days`, Delivery target: `6 weeks` to `Shah Alam plant` (flagged as `INFO`/`MEDIUM` `DELIVERY_RISK` pending shop capacity & held-line confirmation), `Clear anodise` priced at standard `Anodise` rate (`MYR 1.50/part`), Gross margin formula `cost / (1 - 0.25)`.
+   - Currency: `MYR`, Validity: `30 days`, Delivery target: `6 weeks` to `Shah Alam plant` (flagged as `INFO` `DELIVERY_RISK` pending shop capacity & held-line confirmation), `Clear anodise` priced at standard `Anodise` rate (`MYR 1.50/part`), Gross margin formula `cost / (1 - 0.25)`.
 
 ---
 
@@ -77,8 +77,8 @@ An agentic CNC machining quotation system that ingests customer RFQs across mixe
 |---|---|---|
 | Excel (`.xlsx`) | Deterministic `openpyxl` table parser | 0 tokens, deterministic |
 | PowerPoint (`.pptx`) | Deterministic `python-pptx` table + notes parser | 0 tokens, deterministic |
-| PDF (`.pdf`) | Deterministic `pypdf` key-value / table parser | 0 tokens, deterministic |
-| Email (`.txt` / raw text) | `agentcore` mode: Amazon Bedrock LLM structured extraction (`temperature=0`, validated via Pydantic); `local` mode: deterministic regex fallback | Minimal tokens, schema-validated |
+| PDF (`.pdf`) | Text-layer PDF parser with model fallback for free-form text in Pi/AgentCore | Structured input uses zero tokens; image-only PDFs require OCR |
+| Email (`.txt` / raw text) | Pi or Bedrock extraction validated by Pydantic. Local mode uses the deterministic email parser. | Minimal tokens, schema-validated |
 
 - **Normalization**: All extracted parts pass through a single canonicalizer (trim whitespace, normalize material codes, parse tolerance floats, normalize finish strings, strip thousands separators, deduplicate/merge by `part_no` sorted by `line_no`).
 - **Idempotency Guarantee**: Running `rfq_email.txt` alone vs `part_list.xlsx + part_spec.pptx` produces identical `CanonicalRFQ` part specs and identical `QuotationResult` line totals (`pytest` verified).
@@ -87,33 +87,51 @@ An agentic CNC machining quotation system that ingests customer RFQs across mixe
 
 ## 4. Amazon Bedrock AgentCore Architecture
 
-### 4.1 Capability Mapping (Required Question)
+### 4.1 Target capability mapping
+
+The recording uses Pi. Live AWS verification of this design is pending account access.
 
 | AgentCore Capability | Used? | Role / Rationale |
 |---|---|---|
 | **Runtime** | **Yes** | Hosts the LangGraph quotation workflow behind standard `/invocations` and `/ping` endpoints with session isolation. |
-| **Gateway** | **Yes** | Exposes deterministic Python tools (`price_rfq_tool`, `evaluate_approvals_tool`, `simulate_discount_tool`) as governed tool targets, strictly separating LLM orchestration from pricing math. |
-| **Memory** | **Yes** | Stores short-term RFQ session state (follow-up attachments/clarifications) and long-term customer context (delivery site, past quotes, prior discount approvals). |
+| **Gateway** | **Yes** | Exposes deterministic Python tools (`price_canonical_rfq`, `price_single_part`, `simulate_discount_margin_impact`) as governed tool targets, strictly separating LLM orchestration from pricing math. |
+| **Memory** | **Yes** | Stores opaque references to quote-event summaries in the configured data-region S3 bucket. The web workbench keeps its conversation and version snapshots in browser storage. |
 | **Observability** | **Yes** | Captures per-node latency, Gateway tool invocations, Memory reads/writes, token counts, and estimated USD/MYR cost per quote. |
 | **Identity** | **No (Prod Roadmap)** | Single-tenant take-home demo does not require enterprise IdP federation; in production, maps sales reps & Sales Manager roles for approval gating. |
 | **Code Interpreter** | **No** | Pricing rules are fixed, auditable, and unit-tested; executing them as deterministic Gateway tools is faster, cheaper, and safer than dynamic sandbox code generation. |
 | **Browser** | **No** | All RFQ inputs arrive as email text or document attachments with no web browsing or external portal scraping required. |
 
-### 4.2 Dual-Mode Adapter Pattern (`EXECUTION_MODE`)
-- `EXECUTION_MODE=local`: Runs the same LangGraph graph locally with `LocalGatewayClient` (in-process deterministic tools), `LocalMemoryStore` (`.data/memory_store.json`), and regex/template fallbacks when AWS credentials are unavailable.
+### 4.2 Runtime selection (`EXECUTION_MODE`)
+- `EXECUTION_MODE=local`: Runs the same LangGraph graph locally with `GatewayToolAdapter` (in-process deterministic tools), `MemoryAdapter` (`.data/memory_store.json`), and regex/template fallbacks when AWS credentials are unavailable.
+- `EXECUTION_MODE=pi`: Uses the existing Pi CLI locally or via `PI_SSH_HOST` and `PI_SSH_KEY` for language extraction. Pricing and event storage use the same adapters as local mode. Pi does not report token counts to this adapter; its cost telemetry is partial.
 - `EXECUTION_MODE=agentcore`: Connects Runtime to Bedrock (`BEDROCK_MODEL_ID`, default `amazon.nova-lite-v1:0`), AgentCore Gateway endpoints, and AgentCore Memory APIs.
 
-### 4.3 Production AWS Region & Cost Control (Required Questions)
-- **Production Region for Malaysian Customer**: Store customer data, RFQ files, Quotation PDFs, and audit logs in **`ap-southeast-5` (Malaysia / Kuala Lumpur)** for PDPA data residency and lowest latency to Shah Alam. Route stateless Bedrock/AgentCore inference to **`ap-southeast-1` (Singapore)** (or APAC cross-region inference profile) where model/AgentCore availability requires it, with zero customer data retention for model training.
-- **Cost-per-Quote Control**:
-  1. Zero-token deterministic parsing for Excel/PPTX/PDF (LLM only touches unstructured email text and final email polishing).
-  2. Zero-token deterministic pricing & rule evaluation via Gateway tools.
-  3. Lightweight model (`Amazon Nova Lite`) with compact structured prompts (~1.5k–2.5k tokens total per quote → `< $0.002` USD / `< MYR 0.01` per quote).
-  4. AgentCore Memory reuses customer metadata across follow-ups to avoid re-sending full historical threads.
+### 4.3 Production regions and cost control
+
+The proposed data region for a Malaysian customer is `ap-southeast-5` (Malaysia). The cloud memory adapter writes commercial quote-event summaries to S3 there. The proposed region for AgentCore and inference is `ap-southeast-1` (Singapore). Review cross-region processing with the customer before deployment.
+
+Parsing supported structured tables, running the pricing rules and rendering buyer documents require no model call. Free-form extraction and interpretation of typed follow-ups can use Pi or Bedrock. The usage trace reports coverage, token counts when supplied, and model-cost estimates using the adapter's rate assumptions. The recorded Pi run has incomplete token telemetry, so its actual per-quote cost is unknown.
 
 ---
 
-## 5. Module Layout & Verification Plan
+## 5. Quotation workbench
+
+The primary UI is the FastAPI workbench at `/`. A conversation accepts pasted buyer emails, mixed attachments and follow-up files. Each priced revision has a quote card, a line-level pricing trace, PDF, internal review list and buyer reply draft. The version selector opens the matching snapshot. Browser history is local to this browser; server-side quote events store summaries.
+
+| Open item | Operator interaction | Result |
+|---|---|---|
+| Missing quantity | Enter the quantity confirmed by the buyer. The field starts empty. | Reprice the part or retain its other holds. |
+| Conflicting quantities | Inspect source values and the provisional quantity, then select the buyer-confirmed value. | Resolve the conflict and recalculate the volume tier. |
+| Engineering hold | Enter the engineering-confirmed list price in MYR per unit. | Reprice using the override and retain any pending quantity hold. |
+| Discount request | Preview a flat percentage, record the manager-approved percentage, or record rejection of the buyer's request. | A recorded decision updates the quote. High-value sign-off is evaluated independently and remains assigned to the Sales Manager above the threshold. |
+
+Each open item has a stable ID within its RFQ. Structured decisions submit the item ID, displayed base revision and operator value to `POST /api/review`. Typed confirmations use `POST /api/followup`; supplementary files use `POST /api/followup/files`. Both use the same revision and pricing logic. Decisions are operator attestations. The supplied snapshot is the base; the demo has no shared multi-user revision lock or authenticated manager sign-off.
+
+One changed turn produces one revision with the actions, per-line changes, before/after total and remaining items. Questions, discount previews, policy previews and hypothetical margin questions preserve the current PDF and revision. Explicit instructions to change the target margin reprice the quote. The parity view compares the provided email and Excel + PowerPoint samples under the same policy and quote date.
+
+---
+
+## 6. Module Layout & Verification Plan
 
 ```text
 ForAxrail/
@@ -124,14 +142,15 @@ ForAxrail/
 │   ├── config.py                        # Settings (EXECUTION_MODE, regions, thresholds)
 │   ├── normalizer.py                    # Multi-format parsers (Email/XLSX/PPTX/PDF) + merger + conflict detector
 │   ├── pricing_engine.py                # Deterministic pricing, discount, approval & margin simulation
-│   ├── gateway_adapter.py               # LocalGatewayClient + AgentCore Gateway target wrapper
-│   ├── memory_adapter.py                # LocalMemoryStore + AgentCore Memory client
+│   ├── gateway_adapter.py               # Local and AgentCore pricing tool adapter
+│   ├── memory_adapter.py                # Local JSON and AgentCore Memory client
 │   ├── llm_client.py                    # Bedrock Converse client (Nova Lite) + local deterministic fallback
 │   ├── graph.py                         # LangGraph 4-node workflow + trace/cost telemetry
 │   ├── pdf_generator.py                 # ReportLab Quotation PDF builder
+│   ├── static/                         # Primary web workbench assets
 │   ├── runtime_app.py                   # AgentCore Runtime entrypoint (/invocations, /ping)
 │   └── cli.py                           # CLI runner for quick tests & batch runs
-├── app.py                               # Streamlit 3-tab demo UI
+├── app.py                               # Secondary Streamlit demo UI
 └── tests/
     ├── test_pricing_engine.py           # Worked example, tolerances, discounts, approvals, holds
     ├── test_normalizer.py               # Multi-format parsing, conflict detection, idempotency

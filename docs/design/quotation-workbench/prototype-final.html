@@ -1,0 +1,1210 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>CNC AI Quotation Workbench — Interactive Prototype</title>
+<style>
+  :root {
+    --bg: oklch(0.985 0.002 250);
+    --sidebar: color-mix(in oklch, oklch(0.962 0.003 250) 88%, transparent);
+    --surface: oklch(1 0 0);
+    --raised: oklch(0.99 0.002 250);
+    --tint: oklch(0.946 0.004 250);
+    --border: oklch(0.895 0.006 250);
+    --border-strong: oklch(0.80 0.01 250);
+    --text: oklch(0.18 0.01 255);
+    --text-muted: oklch(0.50 0.01 255);
+    --accent: oklch(0.18 0.01 255);
+    --accent-fg: oklch(1 0 0);
+    --accent-soft: color-mix(in oklch, var(--accent) 7%, transparent);
+    /* CNC engineering steel-blue accent for machining badges & active spec indicators */
+    --steel: oklch(0.45 0.11 245);
+    --steel-soft: color-mix(in oklch, var(--steel) 10%, transparent);
+    --success: oklch(0.54 0.15 152);
+    --success-soft: color-mix(in oklch, var(--success) 11%, transparent);
+    --warning: oklch(0.66 0.15 68);
+    --warning-soft: color-mix(in oklch, var(--warning) 13%, transparent);
+    --danger: oklch(0.55 0.19 25);
+    --danger-soft: color-mix(in oklch, var(--danger) 11%, transparent);
+    --font: -apple-system, BlinkMacSystemFont, "Inter Tight", "IBM Plex Sans", "PingFang SC", sans-serif;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+    --r-sm: 8px;
+    --r-md: 12px;
+    --r-lg: 16px;
+    --lift: 0 0 0 0.5px color-mix(in oklch, var(--text) 10%, transparent),
+            0 1px 2px color-mix(in oklch, var(--text) 5%, transparent),
+            0 8px 24px -14px color-mix(in oklch, var(--text) 14%, transparent);
+    --float: 0 0 0 0.5px color-mix(in oklch, var(--text) 14%, transparent),
+             0 18px 48px -16px color-mix(in oklch, var(--text) 28%, transparent);
+  }
+
+  :root[data-theme="dark"] {
+    --bg: oklch(0.14 0.008 255);
+    --sidebar: color-mix(in oklch, oklch(0.18 0.008 255) 86%, transparent);
+    --surface: oklch(0.188 0.008 255);
+    --raised: oklch(0.225 0.01 255);
+    --tint: oklch(0.245 0.01 255);
+    --border: oklch(0.295 0.01 255);
+    --border-strong: oklch(0.39 0.015 255);
+    --text: oklch(0.955 0.005 250);
+    --text-muted: oklch(0.67 0.01 250);
+    --accent: oklch(0.955 0.005 250);
+    --accent-fg: oklch(0.14 0.008 255);
+    --accent-soft: color-mix(in oklch, var(--accent) 11%, transparent);
+    --steel: oklch(0.69 0.12 245);
+    --steel-soft: color-mix(in oklch, var(--steel) 15%, transparent);
+    --success: oklch(0.73 0.15 152);
+    --warning: oklch(0.79 0.14 72);
+    --danger: oklch(0.69 0.18 25);
+  }
+
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body {
+    margin: 0;
+    height: 100dvh;
+    background: var(--bg);
+    color: var(--text);
+    font: 13px/1.55 var(--font);
+    letter-spacing: -0.005em;
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input, textarea, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .mono, .num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .i { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+  /* App Shell */
+  .app {
+    height: 100dvh;
+    display: grid;
+    grid-template-rows: 52px minmax(0, 1fr);
+    overflow: hidden;
+  }
+
+  /* Topbar */
+  .top {
+    position: relative;
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 16px;
+    border-bottom: 1px solid var(--border);
+    background: color-mix(in oklch, var(--surface) 82%, transparent);
+    backdrop-filter: saturate(180%) blur(20px);
+    min-width: 0;
+  }
+  .top-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .logo-mark {
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+    background: var(--accent);
+    color: var(--accent-fg);
+    display: grid;
+    place-items: center;
+    font: 700 10.5px var(--mono);
+    letter-spacing: 0.02em;
+    flex: none;
+  }
+  .top h1 {
+    margin: 0;
+    font-size: 13.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .source-pills {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin-left: 6px;
+  }
+  .src-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 22px;
+    padding: 0 7px;
+    border-radius: 6px;
+    background: var(--tint);
+    color: var(--text-muted);
+    font: 11px var(--mono);
+    white-space: nowrap;
+  }
+  .src-pill.conflict {
+    background: var(--warning-soft);
+    color: var(--warning);
+  }
+  .top .sp { flex: 1; }
+
+  .iconbtn {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border: 0;
+    border-radius: var(--r-sm);
+    background: transparent;
+    color: var(--text-muted);
+    flex: none;
+  }
+  .iconbtn:hover { background: var(--tint); color: var(--text); }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: var(--r-sm);
+    background: var(--tint);
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .chip:hover { background: color-mix(in oklch, var(--tint) 82%, var(--text)); }
+  .chip small { color: var(--text-muted); font: 11px var(--mono); }
+
+  /* Body Grid */
+  .body {
+    position: relative;
+    display: grid;
+    grid-template-columns: 248px minmax(0, 1fr);
+    min-height: 0;
+    overflow: hidden;
+  }
+  .app[data-sidebar-hidden] .body { grid-template-columns: minmax(0, 1fr); }
+  .app[data-sidebar-hidden] .sessions { display: none; }
+
+  .app[data-drawer-open] .body {
+    grid-template-columns: 248px minmax(340px, 42fr) minmax(460px, 58fr);
+  }
+  .app[data-drawer-open][data-sidebar-hidden] .body {
+    grid-template-columns: minmax(340px, 42fr) minmax(460px, 58fr);
+  }
+  .app[data-drawer-fullscreen] .body { grid-template-columns: minmax(0, 1fr); }
+  .app[data-drawer-fullscreen] .sessions,
+  .app[data-drawer-fullscreen] .chat { display: none; }
+  .app[data-drawer-fullscreen] .drawer { border-left: 0; }
+
+  /* Left Shop Queue Sidebar */
+  .sessions {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 12px 10px;
+    border-right: 1px solid var(--border);
+    background: var(--sidebar);
+    backdrop-filter: saturate(180%) blur(24px);
+    overflow: auto;
+    min-width: 0;
+  }
+  .new-btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 34px;
+    padding: 0 10px;
+    margin-bottom: 8px;
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+    background: var(--surface);
+    color: var(--text);
+    font-weight: 600;
+    font-size: 12.5px;
+    text-align: left;
+  }
+  .new-btn:hover { background: var(--tint); }
+  .sec-label {
+    font-size: 10.5px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+    padding: 6px 8px 4px;
+  }
+  .session {
+    display: grid;
+    gap: 3px;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: var(--r-sm);
+    background: transparent;
+    text-align: left;
+  }
+  .session:hover { background: var(--tint); }
+  .session[aria-current="true"] {
+    background: var(--accent);
+    color: var(--accent-fg);
+  }
+  .session[aria-current="true"] small {
+    color: color-mix(in oklch, var(--accent-fg) 78%, transparent);
+  }
+  .session[aria-current="true"] .dot { background: var(--accent-fg); }
+  .session b { font-size: 12.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .session small { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-muted); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-muted); flex: none; }
+  .dot.wait { background: var(--warning); }
+  .dot.done { background: var(--success); }
+
+  .shop-footer {
+    margin-top: auto;
+    padding: 10px;
+    border-radius: var(--r-sm);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    display: grid;
+    gap: 4px;
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+  .shop-footer .row { display: flex; justify-content: space-between; }
+
+  /* Center Chat-First Stream */
+  .chat {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    min-width: 0;
+    min-height: 0;
+    background: var(--bg);
+  }
+  .thread {
+    overflow-y: auto;
+    padding: 20px 22px 14px;
+    min-height: 0;
+  }
+  .thread.is-empty {
+    display: grid;
+    place-items: center;
+  }
+  .thread-inner {
+    width: 100%;
+    max-width: 700px;
+    margin: 0 auto;
+    display: grid;
+    align-content: start;
+    gap: 16px;
+  }
+
+  /* Empty Dropzone Home */
+  .home-drop {
+    width: 100%;
+    max-width: 560px;
+    padding: 40px 26px;
+    border: 1.5px dashed var(--border-strong);
+    border-radius: var(--r-md);
+    background: color-mix(in oklch, var(--surface) 70%, transparent);
+    display: grid;
+    justify-items: center;
+    text-align: center;
+    gap: 12px;
+  }
+  .home-drop h2 { margin: 0; font-size: 21px; font-weight: 600; letter-spacing: -0.025em; }
+  .home-drop p { margin: 0; max-width: 420px; color: var(--text-muted); }
+  .preset-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 4px; }
+
+  /* Chat Messages */
+  .msg-user {
+    justify-self: end;
+    max-width: 85%;
+    padding: 9px 14px;
+    border-radius: 16px 16px 5px 16px;
+    background: var(--accent);
+    color: var(--accent-fg);
+    font-size: 13px;
+  }
+  .msg-ai {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+  }
+  .tool-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .tool-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: var(--tint);
+    color: var(--text-muted);
+    font: 11px var(--mono);
+  }
+  .tool-pill .ok { color: var(--success); font-weight: 700; }
+
+  /* CNC Quotation Card (Domain-Native ArtifactCard) */
+  .quote-card {
+    display: grid;
+    gap: 10px;
+    width: 100%;
+    padding: 13px 15px;
+    border: 0;
+    border-radius: var(--r-md);
+    background: var(--surface);
+    box-shadow: var(--lift);
+    text-align: left;
+    transition: box-shadow 120ms ease, background 120ms ease;
+  }
+  .quote-card:hover { background: var(--raised); }
+  .quote-card.selected {
+    background: var(--accent-soft);
+    box-shadow: 0 0 0 1.5px var(--accent), var(--lift);
+  }
+  .qc-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .qc-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .qc-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    background: var(--accent);
+    color: var(--accent-fg);
+    display: grid;
+    place-items: center;
+    flex: none;
+  }
+  .qc-title { font-size: 13.5px; font-weight: 600; }
+  .qc-sub { font: 11.5px var(--mono); color: var(--text-muted); }
+  .qc-total { font: 600 17px var(--mono); letter-spacing: -0.02em; }
+
+  .coverage-bar {
+    display: grid;
+    grid-template-columns: 3fr 1fr 2fr;
+    gap: 3px;
+    height: 5px;
+    border-radius: 99px;
+    overflow: hidden;
+  }
+  .cov-ok { background: var(--success); }
+  .cov-warn { background: var(--warning); }
+  .cov-hold { background: var(--danger); }
+
+  .qc-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 11.5px;
+    color: var(--text-muted);
+  }
+
+  /* Triage Action Strip */
+  .triage-card {
+    padding: 12px 14px;
+    border-radius: var(--r-md);
+    background: var(--surface);
+    box-shadow: var(--lift);
+    display: grid;
+    gap: 8px;
+  }
+  .triage-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 11.5px;
+  }
+  .triage-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+  /* Buttons & Tags */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 29px;
+    padding: 0 11px;
+    border-radius: var(--r-sm);
+    border: 0;
+    background: var(--tint);
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .btn:hover { background: color-mix(in oklch, var(--tint) 80%, var(--text)); }
+  .btn.primary { background: var(--accent); color: var(--accent-fg); }
+  .btn.primary:hover { background: color-mix(in oklch, var(--accent) 85%, var(--bg)); }
+  .btn.ghost { background: transparent; color: var(--text-muted); }
+  .btn.ghost:hover { background: var(--tint); color: var(--text); }
+
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 7px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .tag::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .tag.ok { background: var(--success-soft); color: var(--success); }
+  .tag.warn { background: var(--warning-soft); color: var(--warning); }
+  .tag.bad { background: var(--danger-soft); color: var(--danger); }
+  .tag.steel { background: var(--steel-soft); color: var(--steel); }
+  .tag.steel::before { display: none; }
+
+  /* Composer */
+  .composer { padding: 8px 22px 16px; }
+  .composer-box {
+    max-width: 700px;
+    margin: 0 auto;
+    padding: 10px 12px;
+    border-radius: var(--r-lg);
+    background: var(--surface);
+    box-shadow: var(--lift);
+    display: grid;
+    gap: 8px;
+  }
+  .composer-box:focus-within {
+    box-shadow: 0 0 0 2px color-mix(in oklch, var(--accent) 22%, transparent), 0 0 0 1px var(--accent);
+  }
+  .input-wrap { position: relative; display: grid; }
+  .composer-box textarea {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    resize: none;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    min-height: 38px;
+    line-height: 1.45;
+  }
+  .ghost-overlay {
+    position: absolute;
+    inset: 0 auto auto 0;
+    right: 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    color: var(--text-muted);
+    pointer-events: none;
+  }
+  .ghost-overlay span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ghost-overlay kbd {
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: var(--tint);
+    border: 1px solid var(--border);
+    font: 10.5px var(--mono);
+  }
+  .composer-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .composer-bar .sp { flex: 1; }
+  .send-btn {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    border: 0;
+    background: var(--accent);
+    color: var(--accent-fg);
+    display: grid;
+    place-items: center;
+  }
+
+  /* Right Split-Screen Quotation Drawer */
+  .drawer {
+    display: none;
+    grid-template-rows: auto minmax(0, 1fr);
+    background: var(--bg);
+    border-left: 1px solid var(--border);
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .app[data-drawer-open] .drawer { display: grid; }
+  .drawer-head {
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 6px;
+    height: 48px;
+    padding: 0 12px 0 14px;
+    border-bottom: 1px solid var(--border);
+    background: color-mix(in oklch, var(--surface) 84%, transparent);
+    backdrop-filter: saturate(180%) blur(16px);
+  }
+  .drawer-head .sp { flex: 1; }
+  .seg {
+    display: inline-grid;
+    grid-auto-flow: column;
+    gap: 2px;
+    padding: 2px;
+    border-radius: var(--r-sm);
+    background: var(--tint);
+  }
+  .seg button {
+    border: 0;
+    background: transparent;
+    padding: 4px 8px;
+    border-radius: 6px;
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+  .seg button.active {
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: 0 1px 2px color-mix(in oklch, var(--text) 12%, transparent);
+  }
+
+  .drawer-scroll {
+    overflow-y: auto;
+    padding: 16px 18px 28px;
+    display: grid;
+    gap: 14px;
+    align-content: start;
+    min-width: 0;
+  }
+
+  .kpis {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 10px;
+  }
+  .card {
+    background: var(--surface);
+    border-radius: var(--r-md);
+    padding: 13px 15px;
+    box-shadow: var(--lift);
+    min-width: 0;
+  }
+  .kpi span { display: block; font-size: 11px; color: var(--text-muted); }
+  .kpi b { display: block; margin: 3px 0 2px; font: 600 18px/1.2 var(--mono); letter-spacing: -0.02em; overflow-wrap: anywhere; }
+  .kpi small { font: 11px var(--mono); color: var(--text-muted); }
+
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td {
+    padding: 7px 7px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  th { font-size: 11px; font-weight: 600; color: var(--text-muted); }
+  td.n, th.n { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  tbody tr.part-row { cursor: pointer; }
+  tbody tr.part-row:hover { background: color-mix(in oklch, var(--tint) 65%, transparent); }
+  tbody tr.part-row.selected { background: var(--steel-soft); }
+  .formula-row td {
+    background: var(--tint);
+    white-space: normal;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+    font: 11px/1.5 var(--mono);
+    color: var(--text-muted);
+    padding: 8px 10px;
+  }
+
+  .policy-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 10px;
+  }
+  .field { display: grid; gap: 4px; }
+  .field label { font-size: 11px; color: var(--text-muted); font-weight: 500; }
+  .field input {
+    height: 32px;
+    padding: 0 10px;
+    border-radius: var(--r-sm);
+    border: 1px solid var(--border);
+    background: var(--bg);
+    font: 12.5px var(--mono);
+  }
+
+  .email-pre {
+    margin: 0;
+    padding: 12px;
+    border-radius: var(--r-sm);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    font: 12px/1.55 var(--mono);
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  /* Popover */
+  .pop-anchor { position: relative; }
+  .pop {
+    position: absolute;
+    top: 36px;
+    right: 0;
+    width: 280px;
+    padding: 10px;
+    border-radius: var(--r-md);
+    background: var(--surface);
+    box-shadow: var(--float);
+    z-index: 60;
+    display: grid;
+    gap: 6px;
+  }
+  .rt-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    padding: 7px 9px;
+    border-radius: var(--r-sm);
+    border: 0;
+    background: transparent;
+    text-align: left;
+  }
+  .rt-row:hover, .rt-row[aria-checked="true"] { background: var(--tint); }
+
+  /* Responsive Breakpoints — prevents ALL overlapping on laptop / narrow screens */
+  @media (max-width: 1160px) {
+    .app[data-drawer-open] .sessions { display: none; }
+    .app[data-drawer-open] .body { grid-template-columns: minmax(320px, 42fr) minmax(420px, 58fr); }
+  }
+  @media (max-width: 860px) {
+    .source-pills { display: none; }
+    .app[data-drawer-open] .body { grid-template-columns: minmax(0, 1fr); }
+    .app[data-drawer-open] .drawer {
+      position: fixed;
+      top: 52px;
+      inset-inline: 0;
+      bottom: 0;
+      z-index: 45;
+      border-left: 0;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="app" id="app" data-drawer-open>
+  <!-- Topbar -->
+  <header class="top">
+    <button class="iconbtn" id="btn-sidebar" title="Toggle RFQ Queue">
+      <svg class="i" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg>
+    </button>
+    <div class="top-brand">
+      <span class="logo-mark">CNC</span>
+      <h1 id="top-title">RFQ-2026-118 · Example Customer Sdn Bhd</h1>
+    </div>
+    <div class="source-pills" id="source-pills">
+      <span class="src-pill">email</span>
+      <span class="src-pill">xlsx</span>
+      <span class="src-pill">pptx</span>
+      <span class="src-pill conflict" title="CVR-310 qty differs: 1,000 vs 800 pcs">pdf rev B · conflict</span>
+    </div>
+    <span class="sp"></span>
+    <div class="pop-anchor">
+      <button class="chip" id="btn-runtime"><span id="rt-label">pi-runtime</span> <small id="rt-meta">ap-southeast-1 · Light</small> ▾</button>
+      <div class="pop" id="runtime-pop" hidden>
+        <div style="font-size:11px;color:var(--text-muted);padding:2px 6px;">Execution Mode</div>
+        <button class="rt-row" data-mode="pi-runtime" aria-checked="true"><span><strong>pi-runtime</strong> <small class="mono" style="color:var(--text-muted)">server-18</small></span><span class="mono">✓</span></button>
+        <button class="rt-row" data-mode="local" aria-checked="false"><span><strong>local</strong> <small class="mono" style="color:var(--text-muted)">0-token</small></span><span></span></button>
+        <button class="rt-row" data-mode="agentcore" aria-checked="false" style="opacity:.55;"><span><strong>agentcore</strong> <small class="mono" style="color:var(--text-muted)">Bedrock</small></span><span></span></button>
+        <div style="border-top:1px solid var(--border);margin:2px 0;"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:2px 6px;">
+          <span style="font-size:11.5px;color:var(--text-muted);">Theme</span>
+          <div class="seg">
+            <button id="theme-light" class="active">Light</button>
+            <button id="theme-dark">Dark</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="body">
+    <!-- Left Shop Queue -->
+    <nav class="sessions">
+      <button class="new-btn" id="btn-new-quote">+ New RFQ Quote</button>
+      <div class="sec-label">Active Queue</div>
+      <button class="session" id="sess-118" aria-current="true">
+        <b>RFQ-2026-118 · Pump &amp; Bracket</b>
+        <small><i class="dot wait"></i><span id="sess-118-meta">QT-2026-118 · MYR 74,684</span></small>
+      </button>
+      <button class="session" id="sess-114">
+        <b>RFQ-2026-114 · Spindle Hub</b>
+        <small><i class="dot done"></i>AUTO_APPROVED · MYR 18,420</small>
+      </button>
+      <button class="session" id="sess-109">
+        <b>RFQ-2026-109 · Manifold Block</b>
+        <small><i class="dot done"></i>QUOTED · MYR 41,200</small>
+      </button>
+
+      <div class="shop-footer">
+        <div style="font-weight:600;color:var(--text);margin-bottom:2px;">Shop Policy Baseline</div>
+        <div class="row"><span>Target Margin</span><span class="mono">25.0%</span></div>
+        <div class="row"><span>Manager Cap</span><span class="mono">MYR 50,000</span></div>
+        <div class="row"><span>Data Residency</span><span class="mono">ap-southeast-5</span></div>
+      </div>
+    </nav>
+
+    <!-- Center Chat-First + Triage Stream -->
+    <main class="chat">
+      <div class="thread" id="thread">
+        <div class="thread-inner" id="thread-inner"></div>
+      </div>
+
+      <div class="composer">
+        <div class="composer-box">
+          <div class="input-wrap">
+            <textarea id="composer-input" rows="2"></textarea>
+            <div class="ghost-overlay" id="ghost-overlay">
+              <span>Try: "Buyer confirmed SPC-050 qty is 300 pcs and CVR-310 at 800 pcs"</span>
+              <kbd>Tab</kbd>
+            </div>
+          </div>
+          <div class="composer-bar">
+            <span class="src-pill">rfq_email.txt</span>
+            <span class="src-pill">part_list.xlsx</span>
+            <span class="src-pill">part_spec.pptx</span>
+            <span class="src-pill">drawing_CVR-310_RevB.pdf</span>
+            <span class="sp"></span>
+            <button class="btn ghost" id="btn-toggle-home">Empty Intake Preview</button>
+            <button class="send-btn" id="btn-send" title="Send">↑</button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Right Split-Screen CNC Quotation Drawer -->
+    <aside class="drawer" id="drawer">
+      <header class="drawer-head">
+        <button class="chip" id="btn-rev-chip"><span id="rev-label">R1 · QT-2026-118</span></button>
+        <div class="seg" id="panel-tabs">
+          <button class="active" data-tab="quote">Audit</button>
+          <button data-tab="policy">What-If</button>
+          <button data-tab="parity">Parity</button>
+        </div>
+        <span class="sp"></span>
+        <button class="btn primary" id="btn-dl-pdf">PDF</button>
+        <button class="iconbtn" id="btn-fullscreen" title="Fullscreen">⛶</button>
+        <button class="iconbtn" id="btn-close-drawer" title="Close (Esc)">✕</button>
+      </header>
+
+      <div class="drawer-scroll" id="drawer-body"></div>
+    </aside>
+  </div>
+</div>
+
+<script>
+const BASE_PARTS = [
+  { line: 1, partNo: "BRK-100", desc: "Mounting bracket", mat: "AL6061", matRate: 18, qty: 500, tol: 0.10, machine: "3-Axis", machRate: 2.0, mass: 0.40, cycle: 6, finish: "Anodise", finishRate: 1.50, status: "QUOTED" },
+  { line: 2, partNo: "SHF-220", desc: "Drive shaft Ø20x150", mat: "SS304", matRate: 22, qty: 200, tol: 0.02, machine: "5-Axis", machRate: 3.5, mass: 0.37, cycle: 9, finish: "None", finishRate: 0.00, status: "QUOTED" },
+  { line: 3, partNo: "CVR-310", desc: "Pump cover", mat: "AL6061", matRate: 18, qty: 1000, tol: 0.05, machine: "3-Axis", machRate: 2.0, mass: 0.85, cycle: 12, finish: "Clear anodise", finishRate: 1.50, status: "CONFLICT" },
+  { line: 4, partNo: "SPC-050", desc: "Spacer", mat: "SS304", matRate: 22, qty: null, tol: 0.10, machine: "3-Axis", machRate: 2.0, mass: 0.05, cycle: 2, finish: "None", finishRate: 0.00, status: "ON_HOLD" },
+  { line: 5, partNo: "HSG-400", desc: "Valve housing", mat: "Ti Gr5", matRate: null, qty: 50, tol: 0.005, machine: "Hold", machRate: null, mass: 1.20, cycle: 40, finish: "None", finishRate: 0.00, status: "ON_HOLD" },
+];
+
+const state = {
+  mode: "active", // "active" | "empty"
+  panelTab: "quote", // "quote" | "policy" | "parity"
+  revision: 1,
+  selectedPart: "BRK-100",
+  marginPct: 25,
+  alRate: 18,
+  ssRate: 22,
+  managerDiscountPct: null,
+  spcQty: null,
+  cvrQty: 1000,
+  cvrConflictResolved: false,
+  turns: [],
+};
+
+function calcLine(p, marginPct, alRate, ssRate, overrideDiscount) {
+  const qty = p.partNo === "SPC-050" ? state.spcQty : (p.partNo === "CVR-310" ? state.cvrQty : p.qty);
+  if (!qty || !p.matRate || !p.machRate) return { ...p, qty, unitCost: null, listPrice: null, discPct: 0, finalPrice: null, total: null };
+  const matRate = p.mat === "AL6061" ? alRate : ssRate;
+  const matCost = p.mass * matRate;
+  const machCost = p.cycle * p.machRate;
+  const setup = 250 / qty;
+  const unitCost = Math.round((matCost + machCost + p.finishRate + setup) * 100) / 100;
+  const listPrice = Math.round((unitCost / (1 - marginPct / 100)) * 100) / 100;
+  const tierDisc = qty >= 1000 ? 8 : (qty >= 500 ? 5 : 0);
+  const discPct = overrideDiscount !== null ? overrideDiscount : tierDisc;
+  const finalPrice = Math.round(listPrice * (1 - discPct / 100) * 100) / 100;
+  const total = Math.round(finalPrice * qty * 100) / 100;
+  const status = p.partNo === "CVR-310" && !state.cvrConflictResolved ? "CONFLICT" : "QUOTED";
+  const formula = `${p.mass.toFixed(2)}kg×${matRate.toFixed(2)} (${matCost.toFixed(2)}) + ${p.cycle}m×${p.machRate.toFixed(2)} (${machCost.toFixed(2)}) + ${p.finishRate.toFixed(2)} + 250/${qty} (${setup.toFixed(2)}) = Cost MYR ${unitCost.toFixed(2)} ÷ ${(1 - marginPct/100).toFixed(2)} = List ${listPrice.toFixed(2)} − ${discPct}% = MYR ${finalPrice.toFixed(2)} × ${qty} = MYR ${total.toLocaleString("en-US", {minimumFractionDigits:2})}`;
+  return { ...p, qty, unitCost, listPrice, discPct, finalPrice, total, status, formula };
+}
+
+function getSnapshot() {
+  const lines = BASE_PARTS.map(p => calcLine(p, state.marginPct, state.alRate, state.ssRate, state.managerDiscountPct));
+  const quoted = lines.filter(l => l.total !== null);
+  const held = lines.filter(l => l.total === null);
+  const grandTotal = quoted.reduce((acc, l) => acc + l.total, 0);
+  const quoteNo = state.revision > 1 ? `QT-2026-118-R${state.revision}` : "QT-2026-118";
+  const approval = state.managerDiscountPct !== null ? "APPROVED_COUNTER" : "PENDING_SALES_MANAGER";
+  return { lines, quoted, held, grandTotal, quoteNo, approval };
+}
+
+function money(v) {
+  return v === null ? "—" : "MYR " + v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function renderThread() {
+  const thread = document.getElementById("thread");
+  const inner = document.getElementById("thread-inner");
+  const snap = getSnapshot();
+
+  document.getElementById("rev-label").textContent = `R${state.revision} · ${snap.quoteNo}`;
+  document.getElementById("sess-118-meta").textContent = `${snap.quoteNo} · ${money(snap.grandTotal)}`;
+
+  if (state.mode === "empty") {
+    thread.classList.add("is-empty");
+    inner.innerHTML = `
+      <div class="home-drop">
+        <svg class="i" style="width:26px;height:26px;color:var(--text-muted);" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M12 18v-6"/><path d="m9 15 3-3 3 3"/></svg>
+        <h2>Drop RFQ package or paste buyer email</h2>
+        <p>Excel, PowerPoint, and PDF drawings parse at 0 LLM tokens. All MYR pricing runs deterministically through AgentCore Gateway.</p>
+        <div class="preset-row">
+          <button class="btn primary" onclick="loadSample()">Load Full Package (4 files)</button>
+          <button class="btn" onclick="loadSample()">Email Only</button>
+          <button class="btn" onclick="loadSample()">Excel + PowerPoint</button>
+        </div>
+      </div>`;
+    return;
+  }
+
+  thread.classList.remove("is-empty");
+  let html = `
+    <div class="msg-user">Quote RFQ-2026-118 (email + Excel + PPTX + CVR-310 Rev B drawing attached).</div>
+    <div class="msg-ai">
+      <div class="tool-pills">
+        <span class="tool-pill"><span class="ok">✓</span> normalizer · 4 formats merged</span>
+        <span class="tool-pill"><span class="ok">✓</span> gateway · price_canonical_rfq</span>
+        <span class="tool-pill"><span class="ok">✓</span> memory · Example Customer Sdn Bhd</span>
+      </div>
+      <div>Generated <strong>${snap.quoteNo}</strong> at deterministic shop rates (<strong>${money(snap.grandTotal)}</strong>). Flagged <code>CVR-310</code> quantity conflict (1,000 vs 800 pcs), held <code>SPC-050</code> &amp; <code>HSG-400</code>, and routed the 15% discount request for manager review.</div>
+      <button class="quote-card selected" onclick="openDrawer()">
+        <div class="qc-top">
+          <div class="qc-left">
+            <span class="qc-icon"><svg class="i" viewBox="0 0 24 24"><path d="M5 21v-6"/><path d="M12 21V3"/><path d="M19 21V9"/></svg></span>
+            <div>
+              <div class="qc-title">${snap.quoteNo} · Example Customer Sdn Bhd</div>
+              <div class="qc-sub">${snap.quoted.length} quoted · ${snap.held.length} on hold · ${snap.approval}</div>
+            </div>
+          </div>
+          <div class="qc-total">${money(snap.grandTotal)}</div>
+        </div>
+        <div class="coverage-bar"><span class="cov-ok"></span><span class="cov-warn"></span><span class="cov-hold"></span></div>
+        <div class="qc-foot">
+          <span>Click any row in drawer to inspect exact cost formula</span>
+          <span style="font-weight:600;color:var(--text);">Viewing Split Drawer ›</span>
+        </div>
+      </button>
+      <div class="triage-card">
+        <div class="triage-head">
+          <span class="tag warn">Quick Follow-Up &amp; Approval Actions</span>
+          <span class="mono" style="color:var(--text-muted);">Reprices deterministically → R${state.revision + 1}</span>
+        </div>
+        <div class="triage-actions">
+          <button class="btn primary" onclick="applyFollowup('Buyer confirmed SPC-050 qty is 300 pcs and CVR-310 at 800 pcs')">Confirm SPC-050=300 &amp; CVR-310=800</button>
+          <button class="btn" onclick="applyFollowup('Sales Manager approved 10% counter-offer discount')">Approve 10% Counter-Offer</button>
+          <button class="btn ghost" onclick="applyFollowup('Reset to R1 baseline')">Reset R1</button>
+        </div>
+      </div>
+    </div>
+  `;
+
+  for (const t of state.turns) {
+    html += `
+      <div class="msg-user">${t.user}</div>
+      <div class="msg-ai">
+        <div class="tool-pills"><span class="tool-pill"><span class="ok">✓</span> followup_agent · ${t.toolNote}</span></div>
+        <div>${t.reply}</div>
+      </div>
+    `;
+  }
+  inner.innerHTML = html;
+}
+
+function renderDrawer() {
+  const body = document.getElementById("drawer-body");
+  const snap = getSnapshot();
+
+  if (state.panelTab === "quote") {
+    const rowsHtml = snap.lines.map(l => {
+      const isSel = state.selectedPart === l.partNo;
+      const badgeCls = l.status === "QUOTED" ? "ok" : (l.status === "CONFLICT" ? "warn" : "bad");
+      return `
+        <tr class="part-row ${isSel ? "selected" : ""}" onclick="selectPart('${l.partNo}')">
+          <td>
+            <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+              <span class="mono" style="color:var(--text-muted);">${l.line}</span>
+              <strong>${l.partNo}</strong>
+              <span class="tag steel">${l.mat}</span>
+              <span class="tag ${badgeCls}">${l.status}</span>
+            </div>
+            <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">${l.desc} · ${l.machine} ±${l.tol}</div>
+          </td>
+          <td class="n">${l.qty ? l.qty.toLocaleString() : "TBC"}</td>
+          <td class="n">${l.unitCost !== null ? l.unitCost.toFixed(2) : "—"}</td>
+          <td class="n">${l.total !== null ? l.discPct + "%" : "—"}</td>
+          <td class="n">${l.finalPrice !== null ? l.finalPrice.toFixed(2) : "—"}</td>
+          <td class="n"><strong>${l.total !== null ? l.total.toLocaleString("en-US", {minimumFractionDigits:2}) : "—"}</strong></td>
+        </tr>
+        ${isSel ? `<tr class="formula-row"><td colspan="6">${l.formula || "ON HOLD: Missing quantity or non-standard material/tolerance — excluded from deterministic total."}</td></tr>` : ""}
+      `;
+    }).join("");
+
+    body.innerHTML = `
+      <div class="kpis">
+        <div class="card kpi"><span>Quoted Total</span><b>${money(snap.grandTotal)}</b><small>Excl. ${snap.held.length} held lines</small></div>
+        <div class="card kpi"><span>Line 1 Cost</span><b>MYR 21.20</b><small>${state.marginPct}% target GM</small></div>
+        <div class="card kpi"><span>Coverage</span><b>${snap.quoted.length} / 5</b><small>${state.cvrConflictResolved ? "Conflict resolved" : "1 qty conflict"}</small></div>
+        <div class="card kpi"><span>Approval Gate</span><div style="margin:5px 0 3px;"><span class="tag ${state.managerDiscountPct !== null ? "ok" : "warn"}">${state.managerDiscountPct !== null ? "Approved Counter" : "Sales Manager"}</span></div><small>15% req · ≥50k</small></div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap;">
+          <div>
+            <h3 style="margin:0;font-size:14px;">Deterministic Breakdown &amp; Shop Routing</h3>
+            <div style="font-size:11.5px;color:var(--text-muted);">Click any row to inspect the Gateway cost formula</div>
+          </div>
+          <span class="tag steel">Zero LLM Math</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Part, Routing &amp; Status</th><th class="n">Qty</th><th class="n">Cost</th><th class="n">Disc</th><th class="n">Unit</th><th class="n">Total (MYR)</th></tr></thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <h3 style="margin:0;font-size:14px;">Buyer Reply Email Draft</h3>
+          <button class="btn" onclick="copyEmail()">Copy Draft</button>
+        </div>
+        <pre class="email-pre" id="email-draft">Subject: Quotation ${snap.quoteNo} for RFQ-2026-118 - Example Customer Sdn Bhd
+
+Dear Alex,
+
+Please find attached our quotation (${snap.quoteNo}) for the standard-specification items (Subtotal: ${money(snap.grandTotal)}, valid 30 days).
+
+Items requiring confirmation:
+1. CVR-310: Commercial RFQ states 1,000 pcs while drawing Rev B lists 800 pcs (MYR 52.07/unit = MYR 41,656.00). Currently quoted at ${state.cvrQty.toLocaleString()} pcs.
+2. SPC-050: ${state.spcQty ? `Updated to ${state.spcQty} pcs and included in total.` : "Placed ON HOLD pending order quantity confirmation."}
+3. HSG-400: Ti Gr5 (±0.005 mm) routed to Manufacturing Engineering for specialist review.
+4. New-Customer 15% Discount: ${state.managerDiscountPct !== null ? `Sales Manager approved ${state.managerDiscountPct}% flat discount.` : "Escalated to Sales Manager for sign-off; standard volume tiers applied."}</pre>
+      </div>
+    `;
+  } else if (state.panelTab === "policy") {
+    const baseline = 74684.0;
+    const delta = snap.grandTotal - baseline;
+    body.innerHTML = `
+      <div class="card">
+        <h3 style="margin:0 0 4px;font-size:14px;">Pricing Policy &amp; What-If Simulator</h3>
+        <p style="margin:0 0 12px;font-size:12px;color:var(--text-muted);">Adjust shop constants to run instant deterministic What-If repricing without touching LLM prompts.</p>
+        <div class="policy-grid">
+          <div class="field"><label>Target Gross Margin (%)</label><input type="number" id="in-margin" value="${state.marginPct}" min="5" max="60" step="1"></div>
+          <div class="field"><label>AL6061 Rate (MYR/kg)</label><input type="number" id="in-al" value="${state.alRate}" min="1" step="0.5"></div>
+          <div class="field"><label>SS304 Rate (MYR/kg)</label><input type="number" id="in-ss" value="${state.ssRate}" min="1" step="0.5"></div>
+        </div>
+        <div style="margin-top:12px;display:flex;gap:8px;">
+          <button class="btn primary" onclick="applyPolicyInputs()">Recalculate What-If</button>
+          <button class="btn" onclick="resetPolicyInputs()">Reset Baseline (25% GM)</button>
+        </div>
+      </div>
+      <div class="kpis">
+        <div class="card kpi"><span>Baseline (25% GM)</span><b>MYR 74,684.00</b><small>Original R1</small></div>
+        <div class="card kpi"><span>Simulated Total</span><b>${money(snap.grandTotal)}</b><small>${state.marginPct}% GM</small></div>
+        <div class="card kpi"><span>Revenue Delta</span><b style="color:${delta < 0 ? "var(--warning)" : "var(--success)"}">${delta >= 0 ? "+" : ""}${money(delta)}</b><small>Deterministic diff</small></div>
+      </div>
+    `;
+  } else {
+    body.innerHTML = `
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <h3 style="margin:0;font-size:14px;">Multi-Format Idempotency Check</h3>
+          <span class="tag ok">PASS · 100% IDENTICAL</span>
+        </div>
+        <div class="kpis">
+          <div class="card kpi" style="box-shadow:none;border:1px solid var(--border);"><span>Format A · Email Only</span><b>MYR 74,684.00</b><small>3 quoted · 2 hold · 0.14 ms</small></div>
+          <div class="card kpi" style="box-shadow:none;border:1px solid var(--border);"><span>Format B · Excel + PPTX</span><b>MYR 74,684.00</b><small>3 quoted · 2 hold · 0 tokens</small></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3 style="margin:0 0 8px;font-size:14px;">LangGraph &amp; AgentCore Trace</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Node</th><th>Backend</th><th class="n">Duration</th><th>Output</th></tr></thead>
+            <tbody>
+              <tr><td class="mono">ingest_and_normalize</td><td>Deterministic + LLM Email</td><td class="n">14.2 ms</td><td>5 parts · 1 conflict</td></tr>
+              <tr><td class="mono">recall_memory</td><td>AgentCore Memory / JSON</td><td class="n">0.4 ms</td><td>example-customer-sdn-bhd</td></tr>
+              <tr><td class="mono">price_via_gateway</td><td>Gateway MCP</td><td class="n">0.9 ms</td><td>MYR 74,684.00</td></tr>
+              <tr><td class="mono">draft_and_persist</td><td>pi-runtime / Nova Lite</td><td class="n">1,420 ms</td><td>${snap.quoteNo} saved</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  }
+}
+
+function selectPart(partNo) {
+  state.selectedPart = state.selectedPart === partNo ? null : partNo;
+  renderDrawer();
+}
+
+function openDrawer() {
+  document.getElementById("app").setAttribute("data-drawer-open", "");
+}
+
+function loadSample() {
+  state.mode = "active";
+  document.getElementById("app").setAttribute("data-drawer-open", "");
+  renderAll();
+}
+
+function applyFollowup(msg) {
+  if (msg.includes("Reset")) {
+    state.revision = 1; state.spcQty = null; state.cvrQty = 1000; state.cvrConflictResolved = false; state.managerDiscountPct = null; state.turns = [];
+    renderAll(); return;
+  }
+  const prev = getSnapshot().grandTotal;
+  if (msg.includes("SPC-050")) {
+    state.spcQty = 300;
+    state.cvrQty = 800;
+    state.cvrConflictResolved = true;
+    state.revision += 1;
+    const next = getSnapshot().grandTotal;
+    state.turns.push({
+      user: msg,
+      toolNote: `repriced R${state.revision} (${money(prev)} → ${money(next)})`,
+      reply: `Lifted <code>SPC-050</code> hold (300 pcs) and resolved <code>CVR-310</code> to 800 pcs (5% tier). Saved <strong>QT-2026-118-R${state.revision}</strong> at <strong>${money(next)}</strong>.`,
+    });
+  } else if (msg.includes("10%")) {
+    state.managerDiscountPct = 10;
+    state.revision += 1;
+    const next = getSnapshot().grandTotal;
+    state.turns.push({
+      user: msg,
+      toolNote: `manager override R${state.revision} (${money(prev)} → ${money(next)})`,
+      reply: `Recorded Sales Manager 10% counter-offer approval across quoted lines. Saved <strong>QT-2026-118-R${state.revision}</strong> at <strong>${money(next)}</strong>.`,
+    });
+  }
+  renderAll();
+  const thread = document.getElementById("thread");
+  thread.scrollTop = thread.scrollHeight;
+}
+
+function applyPolicyInputs() {
+  state.marginPct = Number(document.getElementById("in-margin").value) || 25;
+  state.alRate = Number(document.getElementById("in-al").value) || 18;
+  state.ssRate = Number(document.getElementById("in-ss").value) || 22;
+  renderAll();
+}
+
+function resetPolicyInputs() {
+  state.marginPct = 25; state.alRate = 18; state.ssRate = 22;
+  renderAll();
+}
+
+function copyEmail() {
+  navigator.clipboard?.writeText(document.getElementById("email-draft").textContent);
+}
+
+function renderAll() {
+  renderThread();
+  renderDrawer();
+}
+
+// Wire controls
+document.getElementById("btn-sidebar").onclick = () => document.getElementById("app").toggleAttribute("data-sidebar-hidden");
+document.getElementById("btn-close-drawer").onclick = () => {
+  const app = document.getElementById("app");
+  app.removeAttribute("data-drawer-fullscreen");
+  app.removeAttribute("data-drawer-open");
+};
+document.getElementById("btn-fullscreen").onclick = () => document.getElementById("app").toggleAttribute("data-drawer-fullscreen");
+document.getElementById("btn-toggle-home").onclick = () => {
+  state.mode = state.mode === "active" ? "empty" : "active";
+  if (state.mode === "empty") document.getElementById("app").removeAttribute("data-drawer-open");
+  else document.getElementById("app").setAttribute("data-drawer-open", "");
+  document.getElementById("btn-toggle-home").textContent = state.mode === "empty" ? "Back to Active Quote" : "Empty Intake Preview";
+  renderAll();
+};
+document.getElementById("btn-new-quote").onclick = () => {
+  state.mode = "empty";
+  document.getElementById("app").removeAttribute("data-drawer-open");
+  renderAll();
+};
+document.querySelectorAll("#panel-tabs button").forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll("#panel-tabs button").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    state.panelTab = btn.dataset.tab;
+    renderDrawer();
+  };
+});
+
+const pop = document.getElementById("runtime-pop");
+document.getElementById("btn-runtime").onclick = (e) => { e.stopPropagation(); pop.hidden = !pop.hidden; };
+document.addEventListener("click", (e) => { if (!pop.contains(e.target)) pop.hidden = true; });
+document.getElementById("theme-light").onclick = () => {
+  document.documentElement.removeAttribute("data-theme");
+  document.getElementById("theme-light").classList.add("active");
+  document.getElementById("theme-dark").classList.remove("active");
+  document.getElementById("rt-meta").textContent = "ap-southeast-1 · Light";
+};
+document.getElementById("theme-dark").onclick = () => {
+  document.documentElement.setAttribute("data-theme", "dark");
+  document.getElementById("theme-dark").classList.add("active");
+  document.getElementById("theme-light").classList.remove("active");
+  document.getElementById("rt-meta").textContent = "ap-southeast-1 · Dark";
+};
+
+const inp = document.getElementById("composer-input");
+const ghost = document.getElementById("ghost-overlay");
+inp.addEventListener("input", () => { ghost.hidden = inp.value.length > 0; });
+inp.addEventListener("keydown", (e) => {
+  if ((e.key === "Tab" || e.key === "ArrowRight") && !inp.value) {
+    e.preventDefault();
+    inp.value = "Buyer confirmed SPC-050 qty is 300 pcs and CVR-310 at 800 pcs";
+    ghost.hidden = true;
+  } else if (e.key === "Enter" && !e.shiftKey && inp.value.trim()) {
+    e.preventDefault();
+    applyFollowup(inp.value.trim());
+    inp.value = "";
+    ghost.hidden = false;
+  }
+});
+document.getElementById("btn-send").onclick = () => {
+  if (!inp.value.trim()) return;
+  applyFollowup(inp.value.trim());
+  inp.value = "";
+  ghost.hidden = false;
+};
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    const app = document.getElementById("app");
+    if (app.hasAttribute("data-drawer-fullscreen")) app.removeAttribute("data-drawer-fullscreen");
+    else app.removeAttribute("data-drawer-open");
+  }
+});
+
+renderAll();
+</script>
+</body>
+</html>

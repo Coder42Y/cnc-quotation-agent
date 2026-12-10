@@ -18,6 +18,7 @@ dependencies = [
     "pypdf>=5.1.0",
     "reportlab>=4.2.5",
     "streamlit>=1.41.0",
+    "python-multipart>=0.0.20",
     "fastapi>=0.115.0",
     "uvicorn>=0.32.0",
     "pytest>=8.3.0",
@@ -25,6 +26,12 @@ dependencies = [
 
 [project.optional-dependencies]
 test = ["httpx>=0.27", "httpx2>=2.0"]
+e2e = ["playwright>=1.50,<2"]
 
-[tool.setuptools.packages.find]
-where = ["src"]
+[tool.setuptools]
+packages = ["quotation_agent", "quotation_agent.sample_inputs"]
+package-dir = {"" = "src", "quotation_agent.sample_inputs" = "sample_inputs"}
+
+[tool.setuptools.package-data]
+quotation_agent = ["static/*.html", "static/*.css", "static/*.js"]
+"quotation_agent.sample_inputs" = ["*.txt", "*.xlsx", "*.pptx", "*.pdf"]

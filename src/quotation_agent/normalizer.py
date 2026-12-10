@@ -27,10 +27,17 @@ def normalize_material(raw: Optional[str]) -> Optional[str]:
     if not raw:
         return None
     cleaned = " ".join(str(raw).split())
-    compact = cleaned.upper().replace(" ", "")
-    if compact in ("AL6061", "SS304"):
-        return compact
-    if compact in ("TIGR5", "TI-GR5", "TI6AL4V"):
+    upper = cleaned.upper()
+    compact = upper.replace(" ", "").replace("-", "")
+    if compact in ("AL6061", "6061T6", "AL6061T6") or (
+        "6061" in upper and any(tok in upper for tok in ("AL", "ALUM"))
+    ):
+        return "AL6061"
+    if compact in ("SS304", "304SS", "AISI304") or (
+        "304" in upper and any(tok in upper for tok in ("SS", "STAINLESS"))
+    ):
+        return "SS304"
+    if compact in ("TIGR5", "TI6AL4V", "TITANIUMGR5"):
         return "Ti Gr5"
     return cleaned or None
 
@@ -294,16 +301,23 @@ QTY_SOURCE_PRIORITY = {SourceFormat.EXCEL: 3, SourceFormat.EMAIL: 2, SourceForma
 
 def normalize_and_merge_sources(
     file_paths: list[Path], raw_email_text: Optional[str] = None, email_extractor: Optional[EmailExtractorProtocol] = None,
+    *, previous: CanonicalRFQ | None = None,
 ) -> CanonicalRFQ:
     """Try document tables first; invoke an opted-in extractor only for text without rows."""
-    meta: dict[str, Any] = {}
+    meta = previous.model_dump(exclude={'parts', 'conflicts', 'raw_notes', 'sources_used'}) if previous else {}
     grouped: dict[str, list[PartSpecInput]] = {}
-    notes: list[str] = []
-    sources: list[str] = []
+    notes = list(previous.raw_notes) if previous else []
+    sources = list(previous.sources_used) if previous else []
 
     def absorb(extraction: Extraction, filename: str) -> None:
         metadata, parts, source_notes = extraction
-        sources.append(filename)
+        if previous:
+            if metadata.get('rfq_id') and metadata['rfq_id'].casefold() != previous.rfq_id.casefold():
+                raise ValueError(f"{filename} belongs to {metadata['rfq_id']}, not {previous.rfq_id}.")
+            if not parts:
+                raise ValueError(f"No RFQ parts found in {filename}. Supply a readable part table or drawing with part numbers. Scanned PDFs need a text layer.")
+        if filename not in sources:
+            sources.append(filename)
         for key, value in metadata.items():
             if value is not None and value != '':
                 meta.setdefault(key, value)
@@ -342,13 +356,35 @@ def normalize_and_merge_sources(
 
     parts: list[PartSpecInput] = []
     conflicts: list[ConflictRecord] = []
+    old_parts = {p.part_no: p for p in previous.parts} if previous else {}
+    old_conflicts = {}
+    if previous:
+        for conflict in previous.conflicts:
+            if conflict.field == 'qty':
+                old_conflicts[conflict.part_no] = conflict
+            else:
+                conflicts.append(conflict)
+        for part in previous.parts:
+            if part.part_no in grouped:
+                # New records win ties against the previous revision of the same source.
+                grouped[part.part_no].append(part)
+            else:
+                parts.append(part)
+                if part.part_no in old_conflicts:
+                    conflicts.append(old_conflicts[part.part_no])
+
     for part_no, entries in grouped.items():
-        entries.sort(key=lambda p: (QTY_SOURCE_PRIORITY[p.source_format], p.line_no is not None), reverse=True)
+        old_part = old_parts.get(part_no)
+        entries.sort(key=lambda p: (QTY_SOURCE_PRIORITY[p.source_format], p is not old_part, p.line_no is not None), reverse=True)
         base = entries[0].model_copy(deep=True)
         chosen_qty_source = base.source_file
-        qty_by_source: dict[str, int] = {}
+        prior_conflict = old_conflicts.get(part_no)
+        qty_by_source = dict(prior_conflict.values_by_source) if prior_conflict else {}
+        replaced_sources = {e.source_file for e in entries if e is not old_part and e.qty is not None}
+        for filename in replaced_sources:
+            qty_by_source.pop(filename, None)
         for entry in entries:
-            if entry.qty is not None:
+            if entry.qty is not None and not (entry is old_part and entry.source_file in replaced_sources):
                 label = entry.source_file
                 if label in qty_by_source and qty_by_source[label] != entry.qty:
                     label = f'{label} (record {len(qty_by_source) + 1})'
@@ -364,6 +400,9 @@ def normalize_and_merge_sources(
             if entry.finish and (base.finish is None or (base.finish == 'Anodise' and entry.finish == 'Clear anodise')):
                 base.finish = entry.finish
             base.notes.extend(note for note in entry.notes if note not in base.notes)
+        if old_part:
+            # A new drawing can carry a later revision than the commercial source.
+            base.drawing_rev = next((e.drawing_rev for e in entries if e is not old_part and e.drawing_rev), base.drawing_rev)
         base.finish = base.finish or 'None'
         if len(set(qty_by_source.values())) > 1:
             conflicts.append(ConflictRecord(

@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import date, datetime, timezone
 from enum import Enum
 from typing import Annotated, Any, Literal, Optional
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator, model_validator
 
 
 NonNegative = Annotated[float, Field(ge=0, allow_inf_nan=False)]
@@ -175,6 +175,22 @@ class ReviewFlag(BaseModel):
         "DELIVERY_RISK",
     ]
     part_no: Optional[str] = None
+    conflict_field: str | None = None
+    quantity_choices: list[int] = Field(default_factory=list)
+
+    @computed_field
+    @property
+    def review_id(self) -> str:
+        return f"{self.category}:{self.part_no or ''}:{self.conflict_field or ''}"
+
+    @computed_field
+    @property
+    def input_kind(self) -> Literal["quantity", "quantity_choice", "unit_price", "discount"] | None:
+        if self.category == "DATA_CONFLICT" and self.conflict_field == "qty" and self.quantity_choices:
+            return "quantity_choice"
+        return {"MISSING_QTY": "quantity", "OUT_OF_SPEC": "unit_price",
+                "DISCOUNT_APPROVAL": "discount"}.get(self.category)
+
     summary: str
     details: str
     recommended_action: str

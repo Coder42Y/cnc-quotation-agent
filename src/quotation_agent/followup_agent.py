@@ -132,6 +132,9 @@ def apply_followup_message(
     llm_client: BedrockLLMClient | None = None,
     gateway: GatewayToolAdapter | None = None,
     memory: MemoryAdapter | None = None,
+    *,
+    added_sources: tuple[str, ...] = (),
+    review_action: FollowupAction | None = None,
 ) -> tuple[CanonicalRFQ, QuotationResult, str, list[str]]:
     """Apply one operator turn atomically; neither input RFQ nor input policy is mutated.
 
@@ -141,25 +144,45 @@ def apply_followup_message(
     """
     if result.rfq_id != rfq.rfq_id:
         raise ValueError('Follow-up RFQ does not match the current quote.')
-    if not message.strip():
+    if not message.strip() and not added_sources:
         raise ValueError('Enter a follow-up message.')
     llm = llm_client or BedrockLLMClient(settings)
     usage = getattr(llm, 'usage_records', [])
     usage_start = len(usage)
-    if settings.execution_mode in ('pi', 'agentcore'):
+    if review_action is not None:
+        actions = [review_action]
+    elif not message.strip():
+        actions = []
+    elif settings.execution_mode in ('pi', 'agentcore'):
         actions = [FollowupAction.model_validate(action) for action in llm.extract_followup_actions(message, rfq)]
     else:
         actions = _local_actions(message, rfq)
-    for action in actions:
-        _validate_evidence(action, message)
+    if review_action is None:
+        for action in actions:
+            _validate_evidence(action, message)
     metadata = dict(result.execution_metadata)
     if usage[usage_start:]:
         metadata.update(summarize_usage([*metadata.get('llm_usage', []), *usage[usage_start:]]))
 
+    for action in actions:
+        if action.action != 'update_margin':
+            continue
+        clause = next((c for c in _clauses(message) if action.evidence.strip().casefold() in c.casefold()), message)
+        if _read_only(clause):
+            if added_sources or len(actions) != 1:
+                raise ValueError('Run a margin preview separately from quote changes.')
+            preview_policy = result.pricing_policy.model_copy(update={'target_gross_margin': action.margin_pct / 100})
+            preview, _ = (gateway or GatewayToolAdapter(settings)).invoke_pricing_tool(
+                rfq, quote_date=result.quote_date, policy=preview_policy,
+            )
+            reply = (f'What-if at {action.margin_pct:g}% target margin: MYR {result.grand_total:,.2f} → '
+                     f'MYR {preview.grand_total:,.2f}. {result.quote_no} remains current.')
+            return rfq, result.model_copy(update={'execution_metadata': metadata}), reply, []
+
     working_rfq = rfq.model_copy(deep=True)
     working_policy = (result.pricing_policy if result.pricing_policy and policy.revision < result.revision else policy).model_copy(deep=True)
     parts = {part.part_no.upper(): part for part in working_rfq.parts}
-    changes: list[str] = []
+    changes = ['Applied RFQ files: ' + ', '.join(added_sources)] if added_sources else []
     for action in actions:
         if action.action == 'answer_question':
             continue
@@ -210,11 +233,31 @@ def apply_followup_message(
     updated.rule_trace.extend(f'Follow-up: {change}' for change in changes)
     updated.reply_email_draft = render_deterministic_reply_email(working_rfq, updated)
     delta = round(updated.grand_total - result.grand_total, 2)
+    previous = {line.part_no: line for line in result.quoted_lines + result.hold_lines}
+    line_changes = []
+    for line in updated.quoted_lines + updated.hold_lines:
+        old = previous.get(line.part_no)
+        if old is None:
+            line_changes.append(f'{line.part_no}: added ({line.status.value}).')
+            continue
+        differences = []
+        for attr, label, suffix in [('qty', 'qty', ''), ('discount_pct', 'discount', '%'),
+                                    ('final_unit_price', 'unit MYR', ''), ('line_total', 'total MYR', '')]:
+            before, after = getattr(old, attr), getattr(line, attr)
+            if before != after:
+                fmt = ',.2f' if attr in ('line_total', 'final_unit_price') else ',g'
+                left = '—' if before is None else format(before, fmt) + suffix
+                right = '—' if after is None else format(after, fmt) + suffix
+                differences.append(f'{label} {left} → {right}')
+        if old.status != line.status:
+            differences.append(f'{old.status.value} → {line.status.value}')
+        if differences:
+            line_changes.append(f'{line.part_no}: ' + ', '.join(differences))
     event = {
-        'actions_taken': changes, 'previous_quote_no': result.quote_no,
+        'line_changes': line_changes, 'actions_taken': changes, 'previous_quote_no': result.quote_no,
         'previous_total_myr': result.grand_total, 'grand_total_delta_myr': delta,
     }
-    updated.execution_metadata = {**metadata, 'execution_mode': settings.execution_mode, 'followup': event}
+    updated.execution_metadata = {**metadata, 'execution_mode': settings.execution_mode, 'sources_used': working_rfq.sources_used, 'followup': event}
     persisted = (memory or MemoryAdapter(settings)).persist_quote_event(working_rfq, updated)
     updated.execution_metadata['trace_events'] = [
         *metadata.get('trace_events', []), {'node': 'followup_price_via_gateway', **trace, **event},
@@ -223,4 +266,7 @@ def apply_followup_message(
     reply = (f'{updated.quote_no}: ' + '; '.join(changes) + '.\n\n'
              f'Grand Total: MYR {result.grand_total:,.2f} → MYR {updated.grand_total:,.2f} '
              f'(Δ MYR {delta:+,.2f}). Approval: {updated.approval_status.value}.')
+    if line_changes:
+        reply += '\n\n' + '\n'.join(line_changes)
+    reply += f'\nOpen review items: {len(updated.review_flags)}.'
     return working_rfq, updated, reply, changes

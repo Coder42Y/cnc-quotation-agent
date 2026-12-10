@@ -1,0 +1,108 @@
+<div class="app" data-artifact-open>
+  <header class="top">
+    <button type="button" class="iconbtn" title="Toggle sidebar">&#9776;</button>
+    <h1>RFQ-2026-118 · Example Customer Sdn Bhd</h1>
+    <span class="sp"></span>
+    <button type="button" class="chip">pi-runtime <small>ap-southeast-1 · Light</small> ▾</button>
+  </header>
+  <div class="body">
+    <nav class="sessions">
+      <button type="button" class="new">+ New Quote</button>
+      <button type="button" class="session" aria-current="true"><b>RFQ-2026-118 · QT-2026-118-R2</b><small><i class="dot wait"></i>PENDING_SALES_MANAGER</small></button>
+      <button type="button" class="session"><b>RFQ-2026-114 · Spindle Hub</b><small><i class="dot done"></i>AUTO_APPROVED · MYR 18,420</small></button>
+      <button type="button" class="session"><b>RFQ-2026-109 · Manifold Block</b><small><i class="dot done"></i>QUOTED · MYR 41,200</small></button>
+    </nav>
+    <main class="chat">
+      <div class="thread" style="padding:16px 18px 8px;">
+        <div class="thread-inner" style="gap:12px;">
+          <div class="msg user">Quote RFQ-2026-118 (4 files attached).</div>
+          <div class="msg ai">
+            <div class="tool"><span class="ok">&#10003;</span> normalizer · 4 files merged (1 qty conflict on CVR-310)</div>
+            <div class="tool"><span class="ok">&#10003;</span> gateway · price_canonical_rfq &rarr; MYR 74,684.00</div>
+            <p>Generated <strong>QT-2026-118</strong> (<strong>MYR 74,684.00</strong>). Placed <code>SPC-050</code> and <code>HSG-400</code> on hold, flagged <code>CVR-310</code> (1,000 vs 800 pcs).</p>
+
+<button type="button" class="artifact-card selected">
+  <span class="artifact-icon"><svg class="i" viewBox="0 0 24 24"><path d="M5 21v-6"/><path d="M12 21V3"/><path d="M19 21V9"/></svg></span>
+  <span class="artifact-body">
+    <b>QT-2026-118 · MYR 74,684.00 (PENDING_SALES_MANAGER)</b>
+    <small>4 files · 3 quoted · 2 on hold · 6 review flags · R1</small>
+  </span>
+  <span class="artifact-action">Viewing</span>
+</button>
+
+            <div style="margin-top:10px;">
+<div class="approval-card">
+  <div class="meta"><span class="tag warn">DISCOUNT_APPROVAL · Owner: Sales Manager</span><span class="mono">Margin: 19.9% &rarr; 11.8%</span></div>
+  <div><strong>15% new-customer discount exceeds 8% policy cap</strong></div>
+  <div style="font-size:12px;color:var(--text-muted);">PDF remains at standard tiers (MYR 74,684.00). Record manager decision or counter-offer below.</div>
+  <div class="actions">
+    <button class="btn primary">Approve 10% Counter-Offer</button>
+    <button class="btn">Decline 15% Request</button>
+    <button class="btn ghost">Ask Buyer</button>
+  </div>
+</div>
+</div>
+          </div>
+        </div>
+      </div>
+      <div class="composer">
+        <div class="composer-inner">
+          <div class="box">
+            <div class="input-wrap">
+              <textarea readonly></textarea>
+              <div class="ghost-overlay"><span>Confirm buyer qty, enter engineering rate, or approve discount…</span><span class="ghost-hint"><kbd>Tab</kbd></span></div>
+            </div>
+            <div class="bar">
+              <span class="file-chip">4 attachments</span>
+              <span class="sp"></span>
+              <button class="btn ghost">Attach</button>
+              <button class="send">&#8593;</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+
+  <aside class="artifact-panel" style="height:100%;">
+    <header class="artifact-header">
+      <button class="chip">R1 · QT-2026-118 <small>▾</small></button>
+      <div class="seg">
+        <span class="on">Quotation</span>
+        <span>Policy &amp; What-If</span>
+        <span>Parity &amp; Trace</span>
+      </div>
+      <span class="sp"></span>
+      <button class="btn">Review JSON</button>
+      <button class="btn primary">Download PDF</button>
+      <button class="iconbtn" title="Fullscreen">&#9974;</button>
+      <button class="iconbtn" title="Close">&times;</button>
+    </header>
+    <div class="artifact-body-scroll">
+      <div class="kpis">
+        <div class="card kpi"><span>Quoted Total</span><b>MYR 74,684</b><small>Excl. 2 held lines</small></div>
+        <div class="card kpi"><span>Line 1 Cost</span><b>MYR 21.20</b><small>25% target GM</small></div>
+        <div class="card kpi"><span>Coverage</span><b>3 / 5</b><small>1 qty conflict</small></div>
+        <div class="card kpi"><span>Approval</span><b style="font-size:15px;padding-top:6px;">Sales Mgr</b><small>15% req · &ge;50k</small></div>
+      </div>
+      <div class="card">
+        <h3>Deterministic Quotation Breakdown</h3>
+        <p class="note">Click any row to inspect the Gateway rule trace. Zero LLM arithmetic.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Line</th><th>Part</th><th>Mat.</th><th class="n">Qty</th><th class="n">Unit Cost</th><th class="n">Disc.</th><th class="n">Unit Price</th><th class="n">Total (MYR)</th><th>Status</th></tr></thead>
+            <tbody>
+              <tr><td class="mono">1</td><td><strong>BRK-100</strong> Mounting bracket</td><td class="mono">AL6061</td><td class="n">500</td><td class="n">21.20</td><td class="n">5%</td><td class="n">26.86</td><td class="n"><strong>13,430.00</strong></td><td><span class="tag ok">QUOTED</span></td></tr>
+              <tr><td class="mono">2</td><td><strong>SHF-220</strong> Drive shaft</td><td class="mono">SS304</td><td class="n">200</td><td class="n">40.89</td><td class="n">0%</td><td class="n">54.52</td><td class="n"><strong>10,904.00</strong></td><td><span class="tag ok">QUOTED</span></td></tr>
+              <tr><td class="mono">3</td><td><strong>CVR-310</strong> Pump cover</td><td class="mono">AL6061</td><td class="n">1,000</td><td class="n">41.05</td><td class="n">8%</td><td class="n">50.35</td><td class="n"><strong>50,350.00</strong></td><td><span class="tag warn">CONFLICT</span></td></tr>
+              <tr><td class="mono">4</td><td><strong>SPC-050</strong> Spacer</td><td class="mono">SS304</td><td class="n">TBC</td><td class="n">—</td><td class="n">—</td><td class="n">—</td><td class="n">—</td><td><span class="tag bad">ON_HOLD</span></td></tr>
+              <tr><td class="mono">5</td><td><strong>HSG-400</strong> Valve housing</td><td class="mono">Ti Gr5</td><td class="n">50</td><td class="n">—</td><td class="n">—</td><td class="n">—</td><td class="n">—</td><td><span class="tag bad">ON_HOLD</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  </div>
+</div>

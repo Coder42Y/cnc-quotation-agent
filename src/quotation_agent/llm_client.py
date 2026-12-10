@@ -12,7 +12,7 @@ import boto3
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from quotation_agent.config import Settings, get_settings
-from quotation_agent.models import ApprovalStatus, CanonicalRFQ, FollowupAction, NonNegative, Percent, PartSpecInput, QuotationResult, SourceFormat
+from quotation_agent.models import CanonicalRFQ, FollowupAction, NonNegative, Percent, PartSpecInput, QuotationResult, SourceFormat
 from quotation_agent.normalizer import (
     Extraction, PART_NUMBER, normalize_description, normalize_finish, normalize_material,
     parse_email_deterministic, parse_qty, parse_tolerance_mm,
@@ -85,8 +85,6 @@ def render_deterministic_reply_email(rfq: CanonicalRFQ, result: QuotationResult)
         '', 'Please let us know if you have any questions or would like us to proceed with the quoted items.',
         '', 'Best regards,', 'Precision CNC Sales & Estimating Team',
     ])
-    if result.approval_status == ApprovalStatus.PENDING_SALES_MANAGER:
-        lines.append('[INTERNAL NOTE: Hold dispatch until Sales Manager sign-off is completed.]')
     return '\n'.join(lines)
 
 

@@ -27,3 +27,8 @@ outputs/
 .DS_Store
 .vscode/
 .idea/
+
+# Local packaging and JavaScript test dependencies
+build/
+dist/
+node_modules/

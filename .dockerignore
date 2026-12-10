@@ -5,3 +5,7 @@
 !src/
 !src/quotation_agent/
 !src/quotation_agent/*.py
+!src/quotation_agent/static/
+!src/quotation_agent/static/*
+!sample_inputs/
+!sample_inputs/*

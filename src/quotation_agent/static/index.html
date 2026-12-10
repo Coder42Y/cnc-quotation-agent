@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Quotation Workbench</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8'/%3E%3Cpath d='m6 14 10-6 10 6-10 6zm0 5 10 6 10-6' fill='none' stroke='white' stroke-width='2'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/styles.css">
+  <script type="module" src="/static/app.js"></script>
+</head>
+<body>
+<div class="app" id="app">
+  <header class="top">
+    <button class="iconbtn" id="sidebar-toggle" aria-label="Toggle session sidebar" aria-controls="sessions"><i data-icon="sidebar"></i></button>
+    <span class="divider"></span><span class="workspace-label">Workspace</span><span class="breadcrumb">/</span>
+    <h1 id="title">Quotation Workbench</h1><span class="sp"></span>
+    <button class="chip" id="runtime" aria-expanded="false" aria-controls="popover"><i data-icon="cpu"></i><span id="runtime-label">Runtime</span><i data-icon="chevron"></i></button>
+    <div class="pop" id="popover" hidden>
+      <label>Execution mode<select id="mode"><option value="local">Local</option><option value="pi">Pi</option><option value="agentcore">AgentCore</option></select></label>
+      <label>Appearance<select id="theme"><option value="light">Light</option><option value="dark">Dark</option></select></label>
+      <dl id="regions"></dl>
+    </div>
+  </header>
+  <div class="body">
+    <nav class="sessions" id="sessions" aria-label="Quotation sessions">
+      <div class="brand"><span class="brand-icon"><i data-icon="layers"></i></span><div><strong>Quotation Agent</strong><small>CNC estimating</small></div></div>
+      <button class="btn primary new" id="new"><i data-icon="plus"></i>New Quote</button>
+      <div class="history-heading"><h2 class="nav-label">Session history</h2><button id="clear-history" type="button" class="btn ghost" hidden>Clear all</button></div><div id="history"></div>
+    </nav>
+    <main class="chat">
+      <div id="thread" class="thread is-empty">
+        <section class="home" id="home">
+          <div class="paper-stack" aria-hidden="true"><span></span><span></span><i data-icon="file-lines"></i></div>
+          <h2>Start a quotation</h2>
+          <p>Drop your RFQ package or paste the buyer’s email below.</p>
+          <button id="dropzone" class="dropzone" type="button"><i data-icon="upload"></i><strong>Drop RFQ files here <span>or browse</span></strong><small>TXT · XLSX · PPTX · PDF</small></button>
+          <div class="sample-label">Try a sample RFQ</div><div id="presets" class="sample-row"></div>
+        </section>
+        <div id="turns" class="thread-inner" hidden></div>
+      </div>
+      <form class="composer" id="composer">
+        <div class="composer-inner"><div id="error" class="banner" hidden><span role="alert"></span><button type="button" class="iconbtn" data-dismiss="error" aria-label="Dismiss notification"><i data-icon="x"></i></button></div>
+          <div class="box"><div id="attachments" class="attachments"></div>
+            <div class="input-wrap"><textarea id="message" rows="2" aria-label="Message to quotation agent"></textarea>
+              <div class="ghost-overlay" aria-hidden="true" hidden><span id="ghost"></span><kbd id="tab-hint">Tab ⇥</kbd></div>
+            </div>
+            <div class="bar"><button type="button" id="attach" class="btn ghost"><i data-icon="clip"></i>Attach</button>
+              <span class="sp"></span><span id="progress" role="status"></span>
+              <button class="send" aria-label="Send message" type="submit" disabled><i data-icon="arrow-up"></i></button>
+            </div>
+          </div>
+        </div>
+        <input type="file" id="files" accept=".txt,.xlsx,.xlsm,.pptx,.pdf" multiple hidden>
+      </form>
+    </main>
+    <aside class="artifact-panel" id="panel" aria-label="Quotation artifact">
+      <header class="artifact-header">
+        <i data-icon="file-lines"></i><select id="version" aria-label="Quotation version"></select><span class="sp"></span>
+        <button class="btn" id="json" title="Export review JSON" aria-label="Review JSON"><i data-icon="code"></i><span>Review JSON</span></button>
+        <button class="btn primary" id="pdf" title="Download quotation PDF" aria-label="Download PDF"><i data-icon="download"></i><span>Download PDF</span></button>
+        <button id="fullscreen" class="iconbtn" aria-label="Toggle fullscreen" title="Toggle fullscreen"><i data-icon="expand"></i></button>
+        <button id="close" class="iconbtn" aria-label="Close artifact" title="Close artifact"><i data-icon="x"></i></button>
+      </header>
+      <div class="panel-tabs" aria-label="Artifact views"><div class="seg">
+        <button data-view="quotation">Quotation</button><button data-view="policy">Policy &amp; What-If</button><button data-view="trace">Parity &amp; Trace</button>
+      </div></div>
+      <div id="panel-content" class="artifact-body-scroll"></div>
+      <div id="panel-status" class="banner" hidden><span role="status"></span><button type="button" class="iconbtn" data-dismiss="panel-status" aria-label="Dismiss notification"><i data-icon="x"></i></button></div>
+    </aside>
+  </div>
+</div>
+</body>
+</html>

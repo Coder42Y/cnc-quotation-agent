@@ -2,6 +2,7 @@ FROM python:3.11-slim AS base
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 WORKDIR /app
 COPY pyproject.toml README.md ./
+COPY sample_inputs ./sample_inputs
 COPY src/quotation_agent ./src/quotation_agent
 RUN pip install --no-cache-dir . && useradd --create-home --uid 10001 agent
 WORKDIR /home/agent

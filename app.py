@@ -61,11 +61,20 @@ def apply_theme(dark: bool) -> None:
     .stApp h2 {{font-size: 1.12rem;}}
     .stApp h3 {{font-size: 1rem;}}
     [data-testid="stMainBlockContainer"] {{ padding-top: 3.15rem; }}
-    [data-testid="stSidebar"], [data-testid="stChatMessage"] {{ background: var(--surface); border: 1px solid var(--border); }}
+    [data-testid="stSidebar"], [data-testid="stChatMessage"] {{ background: var(--surface); border: 1px solid var(--border); color: var(--ink); }}
+    [data-testid="stChatMessage"] * {{ color: var(--ink); }}
+    .brand-title {{ color: var(--ink); }}
+    .brand-sub {{ color: var(--ink-muted); }}
     [data-testid="stFileUploaderDropzone"], [data-testid="stVerticalBlockBorderWrapper"], details {{
-        background-color: var(--surface); border-color: var(--border); box-shadow: none; }}
+        background-color: var(--surface); border-color: var(--border); box-shadow: none; color: var(--ink); }}
+    .stApp :is(button[kind="secondary"], button[data-testid="stBaseButton-secondary"], button[data-testid="stBaseButton-secondaryFormSubmit"]) {{
+        background: var(--surface); border: 1px solid var(--border-strong); color: var(--ink); }}
+    .stApp :is(button[kind="secondary"], button[data-testid="stBaseButton-secondary"], button[data-testid="stBaseButton-secondaryFormSubmit"]) * {{
+        color: var(--ink); }}
+    .stApp [data-testid="stAlert"] {{ background: var(--success-soft); border: 1px solid var(--border); color: var(--ink); }}
+    .stApp [data-testid="stAlert"] * {{ color: var(--ink); }}
     .stApp :is([data-baseweb="textarea"], [data-baseweb="input"], [data-baseweb="select"] > div),
-    .stApp [data-testid="stChatInput"] {{ background: var(--surface-subtle); border-color: var(--border); }}
+    .stApp [data-testid="stChatInput"] {{ background: var(--surface-subtle); border-color: var(--border); color: var(--ink); }}
     .stApp :is(input, textarea) {{ background: var(--surface-subtle); color: var(--ink); }}
     .stApp :is(button[kind="primary"], button[data-testid="stBaseButton-primary"], button[data-testid="stBaseButton-primaryFormSubmit"]) {{
         background: var(--primary); border-color: var(--primary); }}
@@ -74,8 +83,8 @@ def apply_theme(dark: bool) -> None:
     .stApp [role="tab"][aria-selected="true"] p {{ color: var(--primary); }}
     .stApp [data-testid="stMetricValue"] {{ font-family: var(--font-mono); font-variant-numeric: tabular-nums; }}
     .quote-scroll {{ overflow-x:auto; }}
-    .quote-scroll .data-table {{ margin:0; }}
-    .quote-scroll :is(th,td) {{ border-left:0; border-right:0; }}
+    .quote-scroll .data-table {{ margin:0; font-size: 11.5px; }}
+    .quote-scroll :is(th,td) {{ border-left:0; border-right:0; padding: 6px 7px; }}
     .kpi-value {{overflow-wrap:anywhere;}}
     .kpi-value .badge {{white-space:normal;}}
     @media(max-width:850px) {{ .kpi-strip {{grid-template-columns:repeat(2, minmax(0,1fr));}} }}
@@ -360,9 +369,9 @@ def render_parity(cfg: Settings) -> None:
         meta.get('total_input_tokens', 0), meta.get('total_output_tokens', 0),
         f"${meta.get('estimated_cost_usd', 0):.6f}", money(meta.get('estimated_cost_myr', 0)),
     ]):
-        col.metric(text, value)
+        col.metric(text, value if meta.get('usage_complete', True) else 'Unavailable')
     if not meta.get('usage_complete', True):
-        st.info('Partial telemetry: pi or the model backend did not report usage for at least one call. Totals include only reported usage.')
+        st.info('Partial telemetry: pi or the model backend did not report usage for at least one call. Complete totals are unavailable.')
     elif meta.get('llm_usage'):
         st.caption(f"Sub-cent estimate: MYR {meta.get('estimated_cost_myr', 0):.4f} at Nova Lite list rates. "
                    'Actual charges depend on the configured model.')

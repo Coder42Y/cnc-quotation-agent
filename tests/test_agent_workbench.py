@@ -147,7 +147,11 @@ def test_rejection_and_margin_are_separate_revisions(settings):
     _, what_if, reply, _ = apply_followup_message(
         rfq, revised, 'What if margin is 20%?', revised.pricing_policy, settings,
     )
-    assert what_if.revision == 3 and what_if.quoted_lines[0].list_unit_price == 26.50
+    assert what_if == revised and 'What-if at 20%' in reply
+    _, committed, reply, _ = apply_followup_message(
+        rfq, revised, 'Set target margin to 20%', revised.pricing_policy, settings,
+    )
+    assert committed.revision == 3 and committed.quoted_lines[0].list_unit_price == 26.50
     assert '25% → 20%' in reply
 
 

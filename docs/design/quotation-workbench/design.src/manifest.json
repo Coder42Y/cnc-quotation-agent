@@ -1,376 +1,276 @@
 {
-  "title": "CNC AI Quotation Workbench · Design Spec",
+  "title": "CNC AI Quotation Shell · Design Spec (Scenix-Style)",
   "slug": "quotation-workbench",
   "direction": "quiet-precision",
-  "base": "shadcn-admin",
+  "base": "shadcn-ui",
   "catalog": [
-    "shadcn-admin",
     "shadcn-ui",
     "lucide",
-    "ibm-plex-sans",
+    "inter-tight",
     "jetbrains-mono"
   ],
   "dials": {
     "variance": 3,
-    "motion": 2,
-    "density": 7
+    "motion": 3,
+    "density": 6
   },
   "stylesheet": "styles.css",
   "tokens": {
-    "sample_text": "QT-2026-118 · MYR 74,684.00 · AL6061 ±0.05 mm",
+    "sample_text": "QT-2026-118 · MYR 74,684.00 · AL6061",
     "neutral": [
-      "oklch(0.985 0.004 250)",
-      "oklch(0.968 0.006 250)",
-      "oklch(0.895 0.01 250)",
-      "oklch(0.56 0.016 255)",
-      "oklch(0.19 0.02 255)"
+      "oklch(0.985 0 0)",
+      "oklch(0.945 0 0)",
+      "oklch(0.90 0 0)",
+      "oklch(0.52 0 0)",
+      "oklch(0.18 0 0)"
     ],
     "semantic": {
-      "primary": "oklch(0.43 0.12 248)",
-      "secondary": "oklch(0.42 0.02 255)",
-      "tertiary": "oklch(0.56 0.016 255)",
-      "info": "oklch(0.49 0.11 230)",
-      "success": "oklch(0.48 0.13 155)",
-      "warning": "oklch(0.58 0.14 70)",
-      "danger": "oklch(0.51 0.17 25)"
+      "primary": "oklch(0.18 0 0)",
+      "secondary": "oklch(0.52 0 0)",
+      "tertiary": "oklch(0.68 0 0)",
+      "info": "oklch(0.54 0.15 245)",
+      "success": "oklch(0.56 0.16 150)",
+      "warning": "oklch(0.68 0.16 68)",
+      "danger": "oklch(0.56 0.2 25)"
     },
     "fonts": {
-      "display": "IBM Plex Sans",
-      "body": "IBM Plex Sans",
-      "mono": "JetBrains Mono"
+      "display": "-apple-system, BlinkMacSystemFont, \"Inter Tight\", \"PingFang SC\", sans-serif",
+      "body": "-apple-system, BlinkMacSystemFont, \"Inter Tight\", \"PingFang SC\", sans-serif",
+      "mono": "ui-monospace, \"SF Mono\", \"JetBrains Mono\", Menlo, monospace"
     },
     "type_scale": [
-      11,
+      11.5,
       12,
       13,
-      14,
-      18,
+      15,
+      21,
       22
     ],
     "radius": {
-      "sm": "4px",
-      "md": "6px",
-      "lg": "8px"
+      "sm": "8px",
+      "md": "12px",
+      "lg": "20px"
     },
     "shadow": {
-      "none": "none (1px border elevation only)"
+      "lift": "0 0 0 0.5px oklch(0.18 0 0 / 0.10), 0 1px 2px oklch(0.18 0 0 / 0.06), 0 8px 24px -12px oklch(0.18 0 0 / 0.14)",
+      "float": "0 0 0 0.5px oklch(0.18 0 0 / 0.12), 0 16px 48px -16px oklch(0.18 0 0 / 0.30)"
     },
     "spacing": [
       4,
       8,
       12,
       16,
-      20,
-      24
-    ],
-    "css_vars": [
-      {
-        "group": "Surfaces & Borders",
-        "items": [
-          {
-            "name": "--bg",
-            "light": "oklch(0.985 0.004 250)",
-            "dark": "oklch(0.145 0.012 255)",
-            "note": "Canvas background"
-          },
-          {
-            "name": "--surface",
-            "light": "oklch(1 0 0)",
-            "dark": "oklch(0.185 0.014 255)",
-            "note": "Primary panels & rails"
-          },
-          {
-            "name": "--border",
-            "light": "oklch(0.895 0.01 250)",
-            "dark": "oklch(0.29 0.016 255)",
-            "note": "1px hairline divider"
-          }
-        ]
-      },
-      {
-        "group": "Semantic & Status",
-        "items": [
-          {
-            "name": "--primary",
-            "light": "oklch(0.43 0.12 248)",
-            "dark": "oklch(0.67 0.14 245)",
-            "note": "Primary CTA & active tab"
-          },
-          {
-            "name": "--success",
-            "light": "oklch(0.48 0.13 155)",
-            "dark": "oklch(0.70 0.14 155)",
-            "note": "QUOTED / Parity PASS"
-          },
-          {
-            "name": "--warning",
-            "light": "oklch(0.58 0.14 70)",
-            "dark": "oklch(0.76 0.14 75)",
-            "note": "CONFLICT / PENDING_SALES_MANAGER"
-          },
-          {
-            "name": "--danger",
-            "light": "oklch(0.51 0.17 25)",
-            "dark": "oklch(0.69 0.16 25)",
-            "note": "ON_HOLD / HIGH flag"
-          }
-        ]
-      }
+      24,
+      32
     ]
   },
   "copy_rules": [
-    "All currency amounts use explicit MYR prefix and 2 decimal places with tabular-nums alignment.",
-    "Every price or hold badge must pair with a deterministic rule_trace or explicit hold_reason—never vague AI disclaimers.",
-    "Primary workbench copy speaks to CNC estimators (Quotation Ref, Unit Cost, Gross Margin, Approval Gate), keeping sample loaders secondary.",
-    "Follow-up chat responses always state concrete actions taken and before/after Grand Total delta."
+    "Chat-First shell: pure monochrome black/white interactive controls, frosted 240px sidebar, hairline borders.",
+    "Every AI turn shows compact tool execution chips and a clickable ArtifactCard rather than auto-dumping massive forms.",
+    "Right ArtifactPanel opens on demand (57% split or fullscreen) with version switcher, PDF download, Policy What-If, and Parity & Trace."
   ],
   "screens": [
     {
-      "name": "1. Quotation Workbench (Main + Follow-Up Chat)",
-      "file": "screens/workbench.html"
+      "name": "1. Chat-First Empty Home",
+      "file": "screens/chat-empty.html"
     },
     {
-      "name": "2. Pricing Policy & What-If Studio",
-      "file": "screens/policy-studio.html"
-    },
-    {
-      "name": "3. Multi-Format Parity & Observability",
-      "file": "screens/parity-observability.html"
+      "name": "2. Split-Screen Quotation & Follow-Up",
+      "file": "screens/chat-split.html"
     }
   ],
-  "interfaces": "export type ExecutionMode = \"local\" | \"pi\" | \"agentcore\";\nexport type LineStatus = \"QUOTED\" | \"ON_HOLD\" | \"CONFLICT_FLAGGED\";\nexport type ApprovalStatus = \"AUTO_APPROVED\" | \"PENDING_SALES_MANAGER\" | \"PENDING_ENGINEERING\";\n\nexport interface PricingPolicy {\n  material_prices_myr_per_kg: Record<string, number>;\n  cnc_3axis_rate_myr_per_min: number;\n  cnc_5axis_rate_myr_per_min: number;\n  anodise_cost_per_part_myr: number;\n  setup_cost_per_line_myr: number;\n  target_gross_margin: number;\n  max_standard_discount_pct: number;\n  high_value_approval_threshold_myr: number;\n  manual_unit_prices_myr: Record<string, number>;\n  approved_discount_pct?: number | null;\n}\n\nexport interface PricedLine {\n  line_no: number;\n  part_no: string;\n  description: string;\n  material: string;\n  qty?: number | null;\n  qty_display: string;\n  status: LineStatus;\n  unit_cost?: number | null;\n  list_unit_price?: number | null;\n  discount_pct: number;\n  final_unit_price?: number | null;\n  line_total?: number | null;\n  hold_reason?: string | null;\n  rule_trace: string[];\n}\n\nexport interface ReviewFlag {\n  severity: \"HIGH\" | \"MEDIUM\" | \"INFO\";\n  category: \"DATA_CONFLICT\" | \"MISSING_QTY\" | \"OUT_OF_SPEC\" | \"DISCOUNT_APPROVAL\" | \"HIGH_VALUE_APPROVAL\" | \"DELIVERY_RISK\";\n  part_no?: string | null;\n  summary: string;\n  details: string;\n  recommended_action: string;\n  owner: \"Sales Manager\" | \"Estimator\" | \"Manufacturing Engineer\" | \"Buyer\";\n}\n\nexport interface FollowUpMessage {\n  role: \"user\" | \"assistant\";\n  content: string;\n  actions_taken?: string[];\n  previous_total_myr?: number;\n  new_total_myr?: number;\n  revision?: number;\n}\n",
+  "interfaces": "export type ExecutionMode = \"local\" | \"pi\" | \"agentcore\";\n\nexport interface QuoteSessionSummary {\n  session_id: string;\n  rfq_id: string;\n  quote_no: string;\n  customer_name: string;\n  grand_total: number;\n  approval_status: string;\n  revision: number;\n  updated_at: string;\n}\n\nexport interface ArtifactVersion {\n  revision: number;\n  quote_no: string;\n  canonical_rfq: Record<string, unknown>;\n  quotation_result: Record<string, unknown>;\n  pricing_policy: Record<string, unknown>;\n}\n\nexport interface ChatTurn {\n  role: \"user\" | \"assistant\";\n  content: string;\n  tool_pills?: string[];\n  artifact_revision?: number;\n}\n",
   "components": [
     {
-      "id": "rfq-intake-bar",
-      "name": "RfqIntakeBar · Multi-Format Dropzone",
-      "category": "输入",
+      "id": "chat-empty",
+      "name": "ChatEmpty · RFQ Dropzone Home",
+      "category": "Inputs",
       "source": "shadcn-ui",
       "layout": "wide",
-      "interface": "interface RfqIntakeBarProps { emailText: string; files: File[]; loading: boolean; onRun: () => void; onLoadSample: (preset: 'full' | 'email' | 'docs') => void; }",
+      "interface": "interface ChatEmptyProps { onDropFiles: (files: File[]) => void; onLoadPreset: (preset: string) => void; }",
       "states": [
         {
           "name": "default",
-          "file": "states/intake-default.html"
+          "file": "states/empty-default.html"
         },
         {
           "name": "hover-focus",
-          "file": "states/intake-focus.html"
-        },
-        {
-          "name": "loading",
-          "file": "states/intake-loading.html"
-        },
-        {
-          "name": "empty",
-          "file": "states/intake-empty.html"
-        },
-        {
-          "name": "error",
-          "file": "states/intake-error.html"
-        },
-        {
-          "name": "disabled",
-          "file": "states/intake-disabled.html"
+          "file": "states/empty-drag.html"
         },
         {
           "name": "dark",
-          "file": "states/intake-dark.html"
+          "file": "states/empty-dark.html"
         }
       ],
       "skipped_states": {
-        "selected": "Form container is not a selectable list item."
-      }
-    },
-    {
-      "id": "kpi-strip",
-      "name": "KpiStrip · Quote Summary Bar",
-      "category": "数据展示",
-      "source": "shadcn-admin",
-      "layout": "wide",
-      "interface": "interface KpiStripProps { quoteNo: string; revision: number; grandTotalMyr: number; quotedCount: number; holdCount: number; approvalStatus: ApprovalStatus; }",
-      "states": [
-        {
-          "name": "default",
-          "file": "states/kpi-default.html"
-        },
-        {
-          "name": "loading",
-          "file": "states/kpi-loading.html"
-        },
-        {
-          "name": "selected",
-          "file": "states/kpi-selected.html"
-        },
-        {
-          "name": "dark",
-          "file": "states/kpi-dark.html"
-        }
-      ],
-      "skipped_states": {
-        "hover-focus": "Read-only summary strip with no focusable controls.",
-        "empty": "Hidden until an RFQ run completes.",
-        "error": "Errors render in RfqIntakeBar rather than KPI cells.",
-        "disabled": "Display-only component."
-      }
-    },
-    {
-      "id": "quotation-table",
-      "name": "QuotationTable · Auditable Line Items",
-      "category": "数据展示",
-      "source": "shadcn-ui",
-      "layout": "wide",
-      "interface": "interface QuotationTableProps { lines: PricedLine[]; selectedLineNo?: number; onSelectLine: (lineNo: number) => void; onDownloadPdf: () => void; }",
-      "states": [
-        {
-          "name": "default",
-          "file": "states/table-default.html"
-        },
-        {
-          "name": "loading",
-          "file": "states/table-loading.html"
-        },
-        {
-          "name": "empty",
-          "file": "states/table-empty.html"
-        },
-        {
-          "name": "dark",
-          "file": "states/table-dark.html"
-        }
-      ],
-      "skipped_states": {
-        "hover-focus": "Row hover uses subtle surface shift; active row shown in default.",
-        "error": "Pricing errors surface as ON_HOLD rows inside the table itself.",
-        "disabled": "Table remains scrollable and readable during follow-up runs.",
-        "selected": "Selected Line 1 with expanded rule_trace drawer is rendered in default."
-      }
-    },
-    {
-      "id": "review-flag-card",
-      "name": "ReviewFlagCard · Human Exception Item",
-      "category": "反馈",
-      "source": "shadcn-ui",
-      "layout": "normal",
-      "interface": "interface ReviewFlagCardProps { flag: ReviewFlag; selected?: boolean; onSelect?: () => void; }",
-      "states": [
-        {
-          "name": "default",
-          "file": "states/flag-default.html"
-        },
-        {
-          "name": "hover-focus",
-          "file": "states/flag-hover.html"
-        },
-        {
-          "name": "selected",
-          "file": "states/flag-selected.html"
-        },
-        {
-          "name": "dark",
-          "file": "states/flag-dark.html"
-        }
-      ],
-      "skipped_states": {
-        "loading": "Flags render atomically once Gateway pricing returns.",
-        "empty": "Replaced by green 'No exceptions flagged' banner at list level.",
-        "error": "Represents domain exceptions directly via severity styles.",
-        "disabled": "Read-only audit card."
-      }
-    },
-    {
-      "id": "agent-followup-chat",
-      "name": "AgentFollowUpChat · Multi-Turn Tool Loop",
-      "category": "交互",
-      "source": "custom",
-      "layout": "wide",
-      "interface": "interface AgentFollowUpChatProps { messages: FollowUpMessage[]; revision: number; busy: boolean; suggestions: string[]; onSend: (msg: string) => void; }",
-      "states": [
-        {
-          "name": "default",
-          "file": "states/chat-default.html"
-        },
-        {
-          "name": "loading",
-          "file": "states/chat-loading.html"
-        },
-        {
-          "name": "empty",
-          "file": "states/chat-empty.html"
-        },
-        {
-          "name": "error",
-          "file": "states/chat-error.html"
-        },
-        {
-          "name": "dark",
-          "file": "states/chat-dark.html"
-        }
-      ],
-      "skipped_states": {
-        "hover-focus": "Standard input focus ring shared with global token.",
-        "disabled": "Empty state gates chat before initial quotation exists.",
-        "selected": "Message items are not selectable."
-      }
-    },
-    {
-      "id": "policy-rule-editor",
-      "name": "PolicyRuleEditor · What-If Rate Table",
-      "category": "输入",
-      "source": "shadcn-ui",
-      "layout": "wide",
-      "interface": "interface PolicyRuleEditorProps { policy: PricingPolicy; onChange: (next: PricingPolicy) => void; onRecalculate: () => void; onReset: () => void; }",
-      "states": [
-        {
-          "name": "default",
-          "file": "states/policy-default.html"
-        },
-        {
-          "name": "hover-focus",
-          "file": "states/policy-focus.html"
-        },
-        {
-          "name": "disabled",
-          "file": "states/policy-disabled.html"
-        },
-        {
-          "name": "dark",
-          "file": "states/policy-dark.html"
-        }
-      ],
-      "skipped_states": {
-        "loading": "Recalculation is deterministic (<5 ms) in-process.",
-        "empty": "Always initialized with standard shop policy defaults.",
-        "error": "Numeric bounds validated inline per field.",
-        "selected": "Form grid has no row selection."
-      }
-    },
-    {
-      "id": "parity-trace-panel",
-      "name": "ParityTracePanel · Idempotency & Telemetry",
-      "category": "数据展示",
-      "source": "shadcn-admin",
-      "layout": "wide",
-      "interface": "interface ParityTracePanelProps { emailTotalMyr: number; docsTotalMyr: number; passed: boolean; traceEvents: Record<string, unknown>[]; }",
-      "states": [
-        {
-          "name": "default",
-          "file": "states/parity-default.html"
-        },
-        {
-          "name": "error",
-          "file": "states/parity-error.html"
-        },
-        {
-          "name": "dark",
-          "file": "states/parity-dark.html"
-        }
-      ],
-      "skipped_states": {
-        "hover-focus": "Display-only verification panel.",
-        "loading": "Uses standard spinner during dual-format run.",
-        "empty": "Shows prompt button to run side-by-side check.",
-        "disabled": "Always available when sample files exist.",
+        "loading": "Transitions immediately to thread view on submission.",
+        "empty": "Itself is the empty state.",
+        "error": "Errors render inside ArtifactCard / toast.",
+        "disabled": "Dropzone stays active unless uploading.",
         "selected": "Not selectable."
+      }
+    },
+    {
+      "id": "composer",
+      "name": "Composer · Ghost-Suggestion Input",
+      "category": "Inputs",
+      "source": "shadcn-ui",
+      "layout": "wide",
+      "interface": "interface ComposerProps { value: string; attachments: File[]; ghostHint: string; onSend: () => void; }",
+      "states": [
+        {
+          "name": "default",
+          "file": "states/composer-default.html"
+        },
+        {
+          "name": "empty",
+          "file": "states/composer-empty.html"
+        },
+        {
+          "name": "hover-focus",
+          "file": "states/composer-focus.html"
+        },
+        {
+          "name": "dark",
+          "file": "states/composer-dark.html"
+        }
+      ],
+      "skipped_states": {
+        "loading": "Send button disables during active turn.",
+        "error": "Validation errors render inline.",
+        "disabled": "Send button disabled state shown in empty.",
+        "selected": "Not selectable."
+      }
+    },
+    {
+      "id": "artifact-card",
+      "name": "ArtifactCard · Inline Quote Card",
+      "category": "Data display",
+      "source": "shadcn-ui",
+      "layout": "wide",
+      "interface": "interface ArtifactCardProps { quoteNo: string; revision: number; totalMyr: number; selected: boolean; onClick: () => void; }",
+      "states": [
+        {
+          "name": "default",
+          "file": "states/card-default.html"
+        },
+        {
+          "name": "selected",
+          "file": "states/card-selected.html"
+        },
+        {
+          "name": "loading",
+          "file": "states/card-loading.html"
+        },
+        {
+          "name": "error",
+          "file": "states/card-error.html"
+        },
+        {
+          "name": "disabled",
+          "file": "states/card-disabled.html"
+        },
+        {
+          "name": "dark",
+          "file": "states/card-dark.html"
+        }
+      ],
+      "skipped_states": {
+        "hover-focus": "Subtle raised surface on hover.",
+        "empty": "Not rendered without a quotation run."
+      }
+    },
+    {
+      "id": "artifact-panel",
+      "name": "ArtifactPanel · Split Quotation Drawer",
+      "category": "Data display",
+      "source": "shadcn-ui",
+      "layout": "wide",
+      "interface": "interface ArtifactPanelProps { artifact: ArtifactVersion; fullscreen: boolean; onClose: () => void; onToggleFullscreen: () => void; }",
+      "states": [
+        {
+          "name": "default",
+          "file": "states/panel-default.html"
+        },
+        {
+          "name": "loading",
+          "file": "states/panel-loading.html"
+        },
+        {
+          "name": "empty",
+          "file": "states/panel-empty.html"
+        },
+        {
+          "name": "error",
+          "file": "states/panel-error.html"
+        },
+        {
+          "name": "dark",
+          "file": "states/panel-dark.html"
+        }
+      ],
+      "skipped_states": {
+        "hover-focus": "Header buttons highlight on hover.",
+        "disabled": "Panel closes cleanly instead of disabling.",
+        "selected": "Active version indicated in switcher."
+      }
+    },
+    {
+      "id": "approval-action-card",
+      "name": "ApprovalActionCard · Inline Sign-Off",
+      "category": "Feedback",
+      "source": "custom",
+      "layout": "normal",
+      "interface": "interface ApprovalActionCardProps { flag: Record<string, unknown>; onDecision: (msg: string) => void; }",
+      "states": [
+        {
+          "name": "default",
+          "file": "states/approval-default.html"
+        },
+        {
+          "name": "hover-focus",
+          "file": "states/approval-focus.html"
+        },
+        {
+          "name": "disabled",
+          "file": "states/approval-disabled.html"
+        },
+        {
+          "name": "dark",
+          "file": "states/approval-dark.html"
+        }
+      ],
+      "skipped_states": {
+        "loading": "Follow-up turn handles busy state.",
+        "empty": "Only rendered when an exception flag exists.",
+        "error": "Uses danger tag in flag metadata.",
+        "selected": "Not selectable."
+      }
+    },
+    {
+      "id": "runtime-popover",
+      "name": "RuntimePopover · Mode & Theme Picker",
+      "category": "Navigation",
+      "source": "lucide",
+      "layout": "normal",
+      "interface": "interface RuntimePopoverProps { mode: ExecutionMode; theme: 'light' | 'dark'; onChangeMode: (m: ExecutionMode) => void; }",
+      "states": [
+        {
+          "name": "default",
+          "file": "states/runtime-default.html"
+        },
+        {
+          "name": "dark",
+          "file": "states/runtime-dark.html"
+        }
+      ],
+      "skipped_states": {
+        "hover-focus": "Rows highlight with --tint.",
+        "loading": "Static configuration switcher.",
+        "empty": "Always lists local / pi / agentcore.",
+        "error": "Unconfigured modes shown muted.",
+        "disabled": "Shown muted for agentcore when unconfigured.",
+        "selected": "Checked row indicated by checkmark."
       }
     }
   ]

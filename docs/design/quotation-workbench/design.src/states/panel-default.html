@@ -1,0 +1,41 @@
+<div class="panel-frame">
+  <aside class="artifact-panel" style="height:640px;">
+    <header class="artifact-header">
+      <button class="chip">R1 · QT-2026-118 <small>▾</small></button>
+      <div class="seg">
+        <span class="on">Quotation</span>
+        <span>Policy &amp; What-If</span>
+        <span>Parity &amp; Trace</span>
+      </div>
+      <span class="sp"></span>
+      <button class="btn">Review JSON</button>
+      <button class="btn primary">Download PDF</button>
+      <button class="iconbtn" title="Fullscreen">&#9974;</button>
+      <button class="iconbtn" title="Close">&times;</button>
+    </header>
+    <div class="artifact-body-scroll">
+      <div class="kpis">
+        <div class="card kpi"><span>Quoted Total</span><b>MYR 74,684</b><small>Excl. 2 held lines</small></div>
+        <div class="card kpi"><span>Line 1 Cost</span><b>MYR 21.20</b><small>25% target GM</small></div>
+        <div class="card kpi"><span>Coverage</span><b>3 / 5</b><small>1 qty conflict</small></div>
+        <div class="card kpi"><span>Approval</span><b style="font-size:15px;padding-top:6px;">Sales Mgr</b><small>15% req · &ge;50k</small></div>
+      </div>
+      <div class="card">
+        <h3>Deterministic Quotation Breakdown</h3>
+        <p class="note">Click any row to inspect the Gateway rule trace. Zero LLM arithmetic.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Line</th><th>Part</th><th>Mat.</th><th class="n">Qty</th><th class="n">Unit Cost</th><th class="n">Disc.</th><th class="n">Unit Price</th><th class="n">Total (MYR)</th><th>Status</th></tr></thead>
+            <tbody>
+              <tr><td class="mono">1</td><td><strong>BRK-100</strong> Mounting bracket</td><td class="mono">AL6061</td><td class="n">500</td><td class="n">21.20</td><td class="n">5%</td><td class="n">26.86</td><td class="n"><strong>13,430.00</strong></td><td><span class="tag ok">QUOTED</span></td></tr>
+              <tr><td class="mono">2</td><td><strong>SHF-220</strong> Drive shaft</td><td class="mono">SS304</td><td class="n">200</td><td class="n">40.89</td><td class="n">0%</td><td class="n">54.52</td><td class="n"><strong>10,904.00</strong></td><td><span class="tag ok">QUOTED</span></td></tr>
+              <tr><td class="mono">3</td><td><strong>CVR-310</strong> Pump cover</td><td class="mono">AL6061</td><td class="n">1,000</td><td class="n">41.05</td><td class="n">8%</td><td class="n">50.35</td><td class="n"><strong>50,350.00</strong></td><td><span class="tag warn">CONFLICT</span></td></tr>
+              <tr><td class="mono">4</td><td><strong>SPC-050</strong> Spacer</td><td class="mono">SS304</td><td class="n">TBC</td><td class="n">—</td><td class="n">—</td><td class="n">—</td><td class="n">—</td><td><span class="tag bad">ON_HOLD</span></td></tr>
+              <tr><td class="mono">5</td><td><strong>HSG-400</strong> Valve housing</td><td class="mono">Ti Gr5</td><td class="n">50</td><td class="n">—</td><td class="n">—</td><td class="n">—</td><td class="n">—</td><td><span class="tag bad">ON_HOLD</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </aside>
+</div>

@@ -302,8 +302,8 @@ def simulate_discount_margin_impact(
         "standard_revenue_myr": round(standard_revenue, 2),
         "requested_revenue_myr": round(requested_revenue, 2),
         "revenue_delta_myr": round(requested_revenue - standard_revenue, 2),
-        "standard_gross_margin_pct": None if has_unknown_cost else round(std_margin_pct, 2),
-        "requested_gross_margin_pct": None if has_unknown_cost else round(req_margin_pct, 2),
+        "standard_gross_margin_pct": None if has_unknown_cost or not standard_revenue else round(std_margin_pct, 2),
+        "requested_gross_margin_pct": None if has_unknown_cost or not requested_revenue else round(req_margin_pct, 2),
     }
 
 
@@ -373,6 +373,9 @@ def price_canonical_rfq(
                 severity="HIGH",
                 category="DATA_CONFLICT",
                 part_no=conflict.part_no,
+                conflict_field=conflict.field,
+                quantity_choices=list(dict.fromkeys(v for v in conflict.values_by_source.values()
+                                                    if conflict.field == "qty" and type(v) is int and v > 0)),
                 summary=f"{conflict.part_no}: Cross-file {conflict.field} conflict",
                 details=details,
                 recommended_action="Confirm authoritative quantity with buyer before releasing final purchase order.",
@@ -396,8 +399,8 @@ def price_canonical_rfq(
         sim = simulate_discount_margin_impact(quoted_lines, request)
         impact = (
             f"Gross margin {sim['standard_gross_margin_pct']:.1f}% → {sim['requested_gross_margin_pct']:.1f}%."
-            if sim['standard_gross_margin_pct'] is not None
-            else "Overall gross margin unavailable: at least one engineering override has no standard unit cost."
+            if sim['standard_gross_margin_pct'] is not None and sim['requested_gross_margin_pct'] is not None
+            else "Overall gross margin unavailable because cost is unknown or revenue is zero."
         )
         review_flags.append(
             ReviewFlag(
@@ -471,7 +474,7 @@ def price_canonical_rfq(
          if policy.approved_discount_pct is not None else
          f"Standard discounts per line: 0% (<500 pcs), {min(5, cap):g}% (500-999 pcs), {min(8, cap):g}% (>=1,000 pcs)."),
         f"Setup cost (MYR {policy.setup_cost_per_line_myr:.2f}/line) is amortized over each standard line's quantity.",
-        f"Clear anodise is priced at the standard Anodise rate (MYR {policy.anodise_cost_per_part_myr:.2f}/part)."
+        f"Clear anodise is priced at the standard Anodise rate (MYR {policy.anodise_cost_per_part_myr:.2f}/part).",
         f"Quotation validity: 30 calendar days from issue date. Target delivery: {delivery_terms} (subject to capacity & drawing confirmation).",
         "Held items (ON HOLD) are excluded from the quoted grand total until missing/custom specifications are resolved.",
     ]

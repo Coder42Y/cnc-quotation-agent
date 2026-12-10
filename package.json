@@ -1,0 +1,13 @@
+{
+  "name": "quotation-workbench-tests",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/web_workbench_dom.cjs"
+  },
+  "devDependencies": {
+    "jsdom": "24.1.3"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

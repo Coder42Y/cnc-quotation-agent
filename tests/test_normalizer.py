@@ -47,3 +47,13 @@ def test_pdf_drawing_detects_cvr310_quantity_conflict():
     cvr = next(p for p in rfq_full.parts if p.part_no == "CVR-310")
     assert cvr.drawing_rev == "B"
     assert cvr.finish == "Clear anodise"
+
+
+def test_real_world_material_aliases_normalize_safely():
+    from quotation_agent.normalizer import normalize_material
+
+    assert normalize_material("AL6061 aluminium") == "AL6061"
+    assert normalize_material("6061-T6 Aluminum") == "AL6061"
+    assert normalize_material("SS 304 stainless steel") == "SS304"
+    assert normalize_material("Ti-6Al-4V") == "Ti Gr5"
+    assert normalize_material("AL7075-T6") == "AL7075-T6"
